@@ -713,7 +713,7 @@ Sprint 3 dianggap selesai jika ketiga alur demo wajib (presensi berbasis lokasi 
 
 ## Tujuan sprint
 
-Sprint 4 menyempurnakan pengelolaan laboratorium dan kegiatan praktikum, menambahkan role **aslab**, memisahkan kewenangan **asprak**, menghitung keterlambatan dan denda secara konsisten, serta menyediakan pembayaran denda melalui Midtrans Sandbox. Seluruh layar mengikuti design system DIPLabs yang sudah ada: canvas warm, card putih, aksen kuning/sage/rose/lavender, radius besar, dan state loading/error/empty yang jelas.
+Sprint 4 menyempurnakan pengelolaan laboratorium dan kegiatan praktikum, menambahkan role **aslab**, memisahkan kewenangan **asprak**, menghitung keterlambatan dan denda secara konsisten, serta menyiapkan pembayaran denda melalui Midtrans Sandbox. Seluruh layar mengikuti design system DIPLabs yang sudah ada: canvas warm, card putih, aksen kuning/sage/rose/lavender, radius besar, dan state loading/error/empty yang jelas.
 
 Semua data Sprint 4 harus memakai Firebase yang persisten dan real-time. Jangan mengganti data dengan mock data untuk membuat demo terlihat berjalan.
 
@@ -726,7 +726,8 @@ Semua data Sprint 4 harus memakai Firebase yang persisten dan real-time. Jangan 
 5. Tidak ada pekerjaan “Agent 1 harus selesai dulu”. Setiap agent menyelesaikan UI dengan fallback loading/error untuk service yang belum tersedia, lalu service dihubungkan saat merge tanpa mengubah alur layar.
 6. Setiap agent menjalankan `npm.cmd run typecheck` di branch-nya. Backend wajib menjalankan test yang relevan.
 7. Sebelum merge, setiap agent memeriksa `git status --short`, `git diff --check`, dan memastikan hanya file dalam kepemilikannya yang berubah. Branch dapat di-merge dalam urutan apa pun.
-8. Midtrans Server Key, Firebase Admin credential, webhook secret, dan token pembayaran tidak boleh disimpan di React Native, bundle client, atau file yang dikomit.
+8. Sprint 4 wajib dapat dikembangkan dan didemokan tanpa biaya. Tetap gunakan Firebase Spark; jangan mengaktifkan Blaze, jangan memakai Cloud Functions ter-deploy, dan jangan menjalankan `firebase functions:secrets:set` atau `firebase deploy --only functions`.
+9. Midtrans Server Key, Firebase Admin credential, webhook secret, dan token pembayaran tidak boleh disimpan di React Native, bundle client, atau file yang dikomit.
 
 ## Role dan kewenangan
 
@@ -834,7 +835,7 @@ Firestore writes must be idempotent for attendance, invoice creation, and webhoo
 
 ## Payment Gateway contract
 
-The client calls the backend; only the backend calls Midtrans Sandbox:
+The client calls a backend boundary; only that boundary calls Midtrans Sandbox. For the free Spark development path, this boundary is a local server process or emulator-compatible service. It is not a deployed Cloud Function:
 
 ```text
 POST /api/payments/midtrans/create
@@ -852,6 +853,15 @@ response: { received: true }
 The backend validates auth, invoice ownership, amount, and invoice status. It keeps the Midtrans Server Key/webhook secret private, verifies webhook signatures/status, and transactionally updates payment and invoice documents. Client callbacks and polling may display `pending`, `success`, or `failed`, but cannot promote a transaction to `success`.
 
 Midtrans setup reference: create and verify an account, switch the dashboard Environment to **Sandbox**, use Sandbox credentials only on the backend, and follow the official documentation at `https://docs.midtrans.com/`. Never commit credentials or account screenshots containing secrets.
+
+### Free development boundary
+
+- Keep Firebase on the **Spark** plan. Use Auth and Firestore within free quotas, and use the Firebase Emulator Suite for local rules/listener tests where practical.
+- Run the Midtrans adapter locally through the project server command. Store Sandbox credentials only in an uncommitted local environment file.
+- Do not add a `functions/` deployment requirement, Cloud Functions secret, Firebase Admin deployment, or any command that requires Blaze.
+- A public webhook is not required for the free local demo. If no reachable webhook exists, show `webhook-unavailable` and do not mark a payment successful from the client.
+- If the local backend is unavailable, show `backend-unavailable` or `demo-mode`. A mock may demonstrate loading and failure states, but must not be presented as verified Midtrans success.
+- Do not add paid hosting, paid tunnels, Blaze-only Firebase services, or production payment processing requirements to Sprint 4.
 
 ## Bulk insert behavior
 
@@ -875,12 +885,11 @@ Own only:
 - `src/services/sprint4/**`
 - `src/context/BillingContext.tsx`
 - `src/context/LaboratoryManagementContext.tsx`
-- `server/**` or the separately deployed Midtrans backend
+- `server/**` — local-only Midtrans adapter/backend boundary; do not deploy as Firebase Cloud Functions for this sprint
 - `firestore.rules`
 - `firestore.indexes.json`
-- `functions/**` when Firebase Cloud Functions are used
 
-Implement role-aware data, Firestore listeners/writes, idempotent late-fee generation, permission-to-excused-absence behavior, bulk normalization/validation, downloadable template service contract, Midtrans Sandbox flow, webhook verification, notifications, security rules, and the shared data/API contracts needed by the UI. Do not edit application screens or UI tokens owned by Agent 2.
+Implement role-aware data, Firestore listeners/writes, idempotent late-fee generation, permission-to-excused-absence behavior, bulk normalization/validation, downloadable template service contract, the local-only Midtrans Sandbox adapter, webhook verification boundary, notifications, security rules, and the shared data/API contracts needed by the UI. Do not edit application screens or UI tokens owned by Agent 2.
 
 ### Agent 2 — All application UI and role workflows
 
@@ -944,8 +953,8 @@ Use Firebase data and day/week/month filters for laboratory count, participant c
 - [ ] Server-side late timing uses session start plus configurable grace period.
 - [ ] On-time, late, and excused absence states are distinct.
 - [ ] One late event creates at most one invoice linked to student, session, and attendance.
-- [ ] Midtrans Sandbox uses client–backend–gateway flow with no secret in the app.
-- [ ] Webhook verification, idempotency, pending/success/failed states, and persistent history work.
+- [ ] Midtrans Sandbox uses client–local-backend–gateway flow with no secret in the app, without requiring Blaze or Cloud Functions.
+- [ ] Local webhook verification boundary, idempotency, pending/success/failed states, and persistent history work; unavailable public webhook state is explicit.
 - [ ] Payment status never changes attendance status.
 - [ ] Notifications cover new invoice, successful payment, failed payment, and required follow-up.
 
@@ -954,8 +963,15 @@ Use Firebase data and day/week/month filters for laboratory count, participant c
 - [ ] Loading, empty, error, unauthorized, disabled, and retry states are handled.
 - [ ] No agent changed another agent's owned files.
 - [ ] Each agent ran `npm.cmd run typecheck`; backend/webhook signature tests also ran where applicable.
-- [ ] Security Rules and backend authorization cover roles, invoice ownership, duplicate invoices, and webhook replay.
+- [ ] Security Rules and local-backend authorization cover roles, invoice ownership, duplicate invoices, and webhook replay.
 - [ ] Manual demo covers Aslab management/import, Asprak session operations, late attendance, excused absence, invoice creation, Sandbox payment, webhook verification, notifications, and persistent payment history.
+
+### Cost acceptance
+
+- [ ] `firebase functions:secrets:set` is not required or documented as a setup step.
+- [ ] `firebase deploy --only functions` is not required or documented as a setup step.
+- [ ] Firebase remains on Spark throughout development and demo.
+- [ ] No paid hosting, paid tunnel, or Blaze-only service is required.
 
 ## Latest pull UI/UX review baseline
 
