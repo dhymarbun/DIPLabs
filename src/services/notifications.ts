@@ -78,12 +78,21 @@ export function createNotificationPayload(
 export function generateNotificationTitle(payload: NotificationPayload): string {
   if (payload.type === 'session_opened') return `Sesi Dibuka: ${payload.sessionName ?? 'Praktikum'}`;
   if (payload.type === 'schedule_updated') return `Jadwal Diubah: ${payload.sessionName ?? 'Praktikum'}`;
+  if (payload.type === 'invoice_created') return 'Denda Keterlambatan Baru';
+  if (payload.type === 'payment_success') return 'Pembayaran Berhasil';
+  if (payload.type === 'payment_failed') return 'Pembayaran Gagal';
+  if (payload.type === 'payment_follow_up') return 'Pembayaran Menunggu';
   return `Izin ${payload.decision === 'approved' ? 'Disetujui' : 'Ditolak'}`;
 }
 
 export function generateNotificationBody(payload: NotificationPayload): string {
   if (payload.type === 'session_opened') return `Sesi ${payload.sessionName ?? 'praktikum'} telah dibuka.`;
   if (payload.type === 'schedule_updated') return `Jadwal ${payload.sessionName ?? 'praktikum'} telah diperbarui.`;
+  const amount = typeof payload.amount === 'number' ? `Rp${payload.amount.toLocaleString('id-ID')}` : 'denda';
+  if (payload.type === 'invoice_created') return `Anda memiliki denda ${amount} untuk sesi praktikum.`;
+  if (payload.type === 'payment_success') return `Pembayaran ${amount} telah diverifikasi.`;
+  if (payload.type === 'payment_failed') return `Pembayaran ${amount} gagal. Silakan coba lagi.`;
+  if (payload.type === 'payment_follow_up') return `Pembayaran ${amount} masih diproses.`;
   return `Pengajuan izin Anda telah ${payload.decision === 'approved' ? 'disetujui' : 'ditolak'}.`;
 }
 

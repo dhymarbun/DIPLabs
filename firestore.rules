@@ -6,21 +6,52 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
 
-    function isAsisten() {
-      return isSignedIn() && getUserData().role == 'asisten';
+    function role() {
+      return get(userPath()).data.role;
+    }
+
+    // Sprint 4 roles. Legacy `asisten` accounts are treated as `asprak`.
+    function isAslab() {
+      return isSignedIn() && role() == 'aslab';
+    }
+
+    function isAsprak() {
+      return isSignedIn() && (role() == 'asprak' || role() == 'asisten');
     }
 
     function isPraktikan() {
-      return isSignedIn() && getUserData().role == 'praktikan';
+      return isSignedIn() && role() == 'praktikan';
+    }
+
+    function isStaff() {
+      return isAslab() || isAsprak();
+    }
+
+    function sessionPath(sessionId) {
+      return /databases/$(database)/documents/sessions/$(sessionId);
+    }
+
+    function sessionExists(sessionId) {
+      return exists(sessionPath(sessionId));
+    }
+
+    function sessionData(sessionId) {
+      return get(sessionPath(sessionId)).data;
+    }
+
+    function isSessionAssistant(sessionId) {
+      return isSignedIn()
+        && sessionExists(sessionId)
+        && sessionData(sessionId).assistantId == request.auth.uid;
     }
 
     // users/{uid}
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAsisten());
+      allow read: if isSignedIn();
       allow create: if isSignedIn()
         && request.auth.uid == uid
         && request.resource.data.role == 'praktikan'
@@ -48,77 +79,122 @@ service cloud.firestore {
 
     // classes/{classId}
     match /classes/{classId} {
-      allow read: if isSignedIn() && (isAsisten() ||
-        (resource.data.assistantIds is list && request.auth.uid in resource.data.assistantIds));
-      allow create, update, delete: if isAsisten();
+      allow read: if isSignedIn();
+      allow create, update, delete: if isStaff();
     }
 
     // participants/{participantDocId} ({classId}_{studentId})
     match /participants/{participantDocId} {
-      allow read: if isAsisten();
-      allow create, update, delete: if isAsisten();
+      allow read: if isSignedIn();
+      allow create, update, delete: if isStaff();
     }
 
     // sessions/{sessionId}
     match /sessions/{sessionId} {
-      allow read: if isSignedIn() && (isAsisten() ||
+      allow read: if isSignedIn() && (isStaff() ||
         (resource.data.participantIds is list && request.auth.uid in resource.data.participantIds));
-      allow create: if isAsisten()
-        && request.resource.data.assistantId == request.auth.uid;
-      allow update: if isAsisten()
-        && resource.data.assistantId == request.auth.uid
-        && request.resource.data.assistantId == resource.data.assistantId;
-      allow delete: if isAsisten()
-        && resource.data.assistantId == request.auth.uid;
+      allow create: if isStaff()
+        && (isAslab() || request.resource.data.assistantId == request.auth.uid);
+      allow update: if isStaff()
+        && (isAslab() ||
+          (resource.data.assistantId == request.auth.uid
+            && request.resource.data.assistantId == resource.data.assistantId));
+      allow delete: if isStaff()
+        && (isAslab() || resource.data.assistantId == request.auth.uid);
     }
 
     // attendance/{attendanceDocId} ({sessionId}_{studentId})
+    // Timing/fee fields are server-only and must never be written by clients.
     match /attendance/{attendanceDocId} {
       allow read: if isSignedIn() && (
         (isPraktikan() && resource.data.studentId == request.auth.uid) ||
-        (isAsisten() && get(/databases/$(database)/documents/sessions/$(resource.data.sessionId)).data.assistantId == request.auth.uid)
+        isAslab() ||
+        (isAsprak() && isSessionAssistant(resource.data.sessionId))
       );
       allow create: if isPraktikan()
         && request.resource.data.studentId == request.auth.uid
         && attendanceDocId == (request.resource.data.sessionId + '_' + request.auth.uid)
-        && request.resource.data.assistantId == get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.assistantId
-        && request.auth.uid in get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.participantIds
+        && sessionExists(request.resource.data.sessionId)
+        && request.resource.data.assistantId == sessionData(request.resource.data.sessionId).assistantId
+        && request.auth.uid in sessionData(request.resource.data.sessionId).participantIds
         && !exists(/databases/$(database)/documents/attendance/$(attendanceDocId))
-        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status == 'open';
+        && sessionData(request.resource.data.sessionId).status == 'open'
+        && !request.resource.data.keys().hasAny(['timing', 'lateMinutes', 'fineInvoiceId'])
+        && (!request.resource.data.keys().hasAny(['status'])
+          || request.resource.data.status == 'present');
       allow update, delete: if false;
     }
 
     // permissionRequests/{requestId}
     match /permissionRequests/{requestId} {
       allow read: if isSignedIn() && (
-        (isAsisten() && resource.data.assistantId == request.auth.uid) ||
-        resource.data.studentId == request.auth.uid
+        (isPraktikan() && resource.data.studentId == request.auth.uid) ||
+        isAslab() ||
+        (isAsprak() && resource.data.assistantId == request.auth.uid)
       );
       allow create: if isPraktikan()
         && request.resource.data.studentId == request.auth.uid
-        && request.resource.data.assistantId == get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.assistantId
+        && sessionExists(request.resource.data.sessionId)
+        && request.resource.data.assistantId == sessionData(request.resource.data.sessionId).assistantId
         && request.resource.data.status == 'pending'
         && request.resource.data.reason is string
         && request.resource.data.reason.size() > 0;
-      allow update: if isAsisten()
-        && resource.data.assistantId == request.auth.uid
+      allow update: if isSignedIn()
+        && ((isAsprak() && resource.data.assistantId == request.auth.uid) || isAslab())
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.studentId == resource.data.studentId
         && request.resource.data.sessionId == resource.data.sessionId
         && request.resource.data.reason == resource.data.reason;
-      allow delete: if isAsisten();
+      allow delete: if isAslab()
+        || (isAsprak() && resource.data.assistantId == request.auth.uid);
     }
 
-    // laboratories/{labId}
+    // laboratories/{labId} — managed by aslab only.
     match /laboratories/{labId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if isAsisten();
+      allow create, update, delete: if isAslab();
+    }
+
+    // laboratoryAssignments/{assignmentId}
+    match /laboratoryAssignments/{assignmentId} {
+      allow read: if isSignedIn()
+        && (isAslab() || resource.data.userId == request.auth.uid);
+      allow create: if isAslab() && request.resource.data.userId is string;
+      allow update, delete: if isAslab();
+    }
+
+    // bulkImportJobs/{jobId}
+    match /bulkImportJobs/{jobId} {
+      allow read: if isAslab() && resource.data.uploaderId == request.auth.uid;
+      allow create: if isAslab()
+        && request.resource.data.uploaderId == request.auth.uid;
+      allow update, delete: if isAslab()
+        && resource.data.uploaderId == request.auth.uid;
+    }
+
+    // fineInvoices/{invoiceId} — server-only writes.
+    match /fineInvoices/{invoiceId} {
+      allow read: if isSignedIn() && (
+        isAslab() ||
+        (isPraktikan() && resource.data.studentId == request.auth.uid) ||
+        (isAsprak() && isSessionAssistant(resource.data.sessionId))
+      );
+      allow write: if false;
+    }
+
+    // paymentTransactions/{transactionId} — server-only writes.
+    match /paymentTransactions/{transactionId} {
+      allow read: if isSignedIn() && (
+        isAslab() ||
+        (isPraktikan() && resource.data.studentId == request.auth.uid)
+      );
+      allow write: if false;
     }
 
     // notifications/{notificationId}
     match /notifications/{notificationId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.recipientIds;
-      allow create: if isAsisten();
+      allow create: if isStaff();
       allow update, delete: if false;
     }
   }
