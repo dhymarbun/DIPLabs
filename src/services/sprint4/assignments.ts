@@ -170,6 +170,19 @@ export function subscribeAssignmentsForUser(
   );
 }
 
+export function subscribeAllAssignments(
+  onData: (assignments: LaboratoryAssignment[]) => void,
+  onError?: (error: Error) => void
+): () => void {
+  return onSnapshot(
+    collection(db, ASSIGNMENTS_COLLECTION),
+    (snapshot) => {
+      onData(snapshot.docs.map((docSnap) => mapAssignment(docSnap.id, docSnap.data())));
+    },
+    (error) => onError?.(error)
+  );
+}
+
 export function subscribeAssignmentsForLaboratory(
   laboratoryId: string,
   onData: (assignments: LaboratoryAssignment[]) => void,

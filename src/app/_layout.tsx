@@ -5,6 +5,8 @@ import { AuthProvider } from '../context/AuthContext';
 import { AttendanceProvider } from '../context/AttendanceContext';
 import { PermissionProvider } from '../context/PermissionContext';
 import { NotificationProvider } from '../context/NotificationContext';
+import { BillingProvider } from '../context/BillingContext';
+import { LaboratoryManagementProvider } from '../context/LaboratoryManagementContext';
 import { useAuth } from '../context/AuthContext';
 import { normalizeRole } from '../services/sprint4/role';
 
@@ -54,10 +56,12 @@ function RouteGuard() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <AttendanceProvider>
-        <PermissionProvider>
-          <NotificationProvider>
-            <RouteGuard />
+      <LaboratoryManagementProvider>
+        <BillingProvider>
+          <AttendanceProvider>
+            <PermissionProvider>
+              <NotificationProvider>
+                <RouteGuard />
             <StatusBar style="dark" />
             <Stack
               screenOptions={{
@@ -131,9 +135,11 @@ export default function RootLayout() {
               <Stack.Screen name="praktikan/izin" options={{ title: 'Pengajuan Izin' }} />
               <Stack.Screen name="maps/index" options={{ title: 'Peta Laboratorium' }} />
             </Stack>
-          </NotificationProvider>
-        </PermissionProvider>
-      </AttendanceProvider>
+              </NotificationProvider>
+            </PermissionProvider>
+          </AttendanceProvider>
+        </BillingProvider>
+      </LaboratoryManagementProvider>
     </AuthProvider>
   );
 }

@@ -1,6 +1,8 @@
-import { addDoc, collection, doc, setDoc } from 'firebase/firestore';
+import { addDoc, collection, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import type {
+  BulkImportJob,
+  BulkImportJobStatus,
   BulkImportResult,
   BulkImportRow,
   BulkImportType,
@@ -27,6 +29,43 @@ export const BULK_TEMPLATES: Record<BulkImportType, string[]> = {
   asprak: ['laboratoryId', 'userId', 'userName'],
 };
 
+function mapJobStatus(value: unknown): BulkImportJobStatus {
+  if (value === 'committed' || value === 'partial' || value === 'failed') return value;
+  return 'draft';
+}
+
+function mapBulkJob(id: string, data: Record<string, unknown>): BulkImportJob {
+  const type = data.type;
+  return {
+    id,
+    type: type === 'laboratory' || type === 'asprak' ? type : 'praktikan',
+    uploaderId: String(data.uploaderId ?? ''),
+    laboratoryId: data.laboratoryId ? String(data.laboratoryId) : undefined,
+    status: mapJobStatus(data.status),
+    totalRows: Number(data.totalRows ?? 0),
+    acceptedRows: Number(data.acceptedRows ?? 0),
+    rejectedRows: Number(data.rejectedRows ?? 0),
+    createdAt: String(data.createdAt ?? ''),
+    updatedAt: String(data.updatedAt ?? ''),
+  };
+}
+
+export function subscribeBulkImportJobs(
+  uploaderId: string,
+  onData: (jobs: BulkImportJob[]) => void,
+  onError?: (error: Error) => void
+): () => void {
+  const q = query(
+    collection(db, BULK_IMPORT_JOBS_COLLECTION),
+    where('uploaderId', '==', uploaderId)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => onData(snapshot.docs.map((docSnap) => mapBulkJob(docSnap.id, docSnap.data()))),
+    (error) => onError?.(error)
+  );
+}
+
 export function generateTemplateCsv(type: BulkImportType): string {
   const header = BULK_TEMPLATES[type].join(',');
   const example: Record<BulkImportType, string[]> = {
@@ -43,7 +82,7 @@ export function generateTemplateCsv(type: BulkImportType): string {
       '25000',
     ],
     praktikan: ['LAB_ID', 'STUDENT_UID', 'Nama Praktikan'],
-    asprak: ['LAB_ID', 'ASPRak_UID', 'Nama Asprak'],
+    asprak: ['LAB_ID', 'ASPRAK_UID', 'Nama Asprak'],
   };
   return `${header}\n${example[type].join(',')}\n`;
 }
