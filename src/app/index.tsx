@@ -1,7 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Image, ImageBackground, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  ImageBackground,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { normalizeRole } from '../services/sprint4/role';
 import { colors } from '../theme/tokens';
 
 export default function AuthGateScreen() {
@@ -19,8 +28,13 @@ export default function AuthGateScreen() {
 
     if (!authUser) {
       router.replace('/auth/login');
-    } else if (authUser.role === 'asisten') {
-      router.replace('/asisten');
+      return;
+    }
+    const role = normalizeRole(authUser.role);
+    if (role === 'aslab') {
+      router.replace('/aslab');
+    } else if (role === 'asprak') {
+      router.replace('/asprak');
     } else {
       router.replace('/praktikan');
     }
@@ -45,7 +59,12 @@ export default function AuthGateScreen() {
             />
           </View>
         </ImageBackground>
-      ) : <View style={styles.center} />}
+      ) : (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.yellow} />
+          <Text style={styles.text}>Menyiapkan sesi Anda…</Text>
+        </View>
+      )}
     </SafeAreaView>
   );
 }

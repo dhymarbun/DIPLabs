@@ -6,6 +6,15 @@ import { AttendanceProvider } from '../context/AttendanceContext';
 import { PermissionProvider } from '../context/PermissionContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
+import { normalizeRole } from '../services/sprint4/role';
+
+const PROTECTED_AREAS = ['asisten', 'praktikan', 'asprak', 'aslab', 'maps'];
+
+function homeForRole(role: ReturnType<typeof normalizeRole>): string {
+  if (role === 'aslab') return '/aslab';
+  if (role === 'asprak') return '/asprak';
+  return '/praktikan';
+}
 
 function RouteGuard() {
   const router = useRouter();
@@ -16,18 +25,20 @@ function RouteGuard() {
 
   useEffect(() => {
     if (authLoading) return;
-    const isProtectedArea =
-      area === 'asisten' || area === 'praktikan' || area === 'maps';
-    let destination: '/auth/login' | '/asisten' | '/praktikan' | null = null;
+    const isProtectedArea = PROTECTED_AREAS.includes(String(area));
+    const role = authUser ? normalizeRole(authUser.role) : null;
+    let destination: string | null = null;
 
     if (!authUser && isProtectedArea) {
       destination = '/auth/login';
     } else if (authUser && area === 'auth') {
-      destination = authUser.role === 'asisten' ? '/asisten' : '/praktikan';
-    } else if (authUser?.role === 'praktikan' && area === 'asisten') {
+      destination = homeForRole(role ?? 'praktikan');
+    } else if (role === 'praktikan' && (area === 'asisten' || area === 'asprak' || area === 'aslab')) {
       destination = '/praktikan';
-    } else if (authUser?.role === 'asisten' && area === 'praktikan') {
-      destination = '/asisten';
+    } else if (role === 'asprak' && (area === 'praktikan' || area === 'aslab')) {
+      destination = '/asprak';
+    } else if (role === 'aslab' && (area === 'praktikan' || area === 'asprak')) {
+      destination = '/aslab';
     }
 
     // Avoid replacing the active screen with itself: it creates duplicate

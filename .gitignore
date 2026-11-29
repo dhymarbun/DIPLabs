@@ -39,3 +39,7 @@ firestore-debug.log
 
 # typescript
 *.tsbuildinfo
+
+# Firebase Cloud Functions build output
+functions/lib/
+functions/.env

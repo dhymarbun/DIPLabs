@@ -24,6 +24,7 @@ import {
   PermissionStatus,
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
+import { isStaffRole } from '../services/sprint4/role';
 
 const PermissionContext = createContext<PermissionContextValue | undefined>(
   undefined
@@ -52,10 +53,9 @@ export function PermissionProvider({
     setPermissions([]);
 
     const baseCollection = collection(db, 'permissionRequests');
-    const q =
-      authUser.role === 'asisten'
-        ? query(baseCollection, where('assistantId', '==', authUser.uid))
-        : query(baseCollection, where('studentId', '==', authUser.uid));
+    const q = isStaffRole(authUser.role)
+      ? query(baseCollection, where('assistantId', '==', authUser.uid))
+      : query(baseCollection, where('studentId', '==', authUser.uid));
 
     const unsubscribe = onSnapshot(
       q,

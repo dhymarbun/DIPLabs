@@ -1,6 +1,9 @@
 import { Laboratory } from './notification';
 
-export type UserRole = 'asisten' | 'praktikan';
+// `asisten` is kept for backward compatibility with PERTEMUAN 1-3 accounts.
+// New Sprint 4 roles are `asprak` and `aslab`. The auth boundary normalizes
+// `asisten` -> `asprak` (see src/services/sprint4/role.ts).
+export type UserRole = 'asisten' | 'praktikan' | 'asprak' | 'aslab';
 
 export type AuthUser = {
   uid: string;
@@ -66,6 +69,12 @@ export type AttendanceRecord = {
   assistantId?: string;
   nim?: string;
   className?: string;
+  // Sprint 4 server-managed fields (read-only for the client). The client may
+  // display a preview but only Cloud Functions write the final values.
+  status?: 'present' | 'excused';
+  timing?: 'on-time' | 'late';
+  lateMinutes?: number;
+  fineInvoiceId?: string;
 };
 
 export type PermissionStatus = 'pending' | 'approved' | 'rejected';

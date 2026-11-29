@@ -29,6 +29,7 @@ import {
   updateLaboratoryDoc,
   deleteLaboratoryDoc,
 } from '../services/firestore';
+import { isStaffRole, normalizeRole } from '../services/sprint4/role';
 import {
   AppUser,
   AttendanceContextValue,
@@ -141,7 +142,7 @@ export function AttendanceProvider({
     }
 
     setSessionsLoading(true);
-    setLaboratoriesLoading(authUser.role === 'asisten');
+    setLaboratoriesLoading(isStaffRole(authUser.role));
     setAttendanceError(null);
     // Do not display the previous user's data while the new listeners connect.
     setAllSessions([]);
@@ -155,9 +156,13 @@ export function AttendanceProvider({
     classesReadyUidRef.current = null;
     participantsReadyUidRef.current = null;
 
-    const sessionQuery = authUser.role === 'asisten'
-      ? query(collection(db, 'sessions'), where('assistantId', '==', authUser.uid))
-      : query(collection(db, 'sessions'), where('participantIds', 'array-contains', authUser.uid));
+    const staffViewer = isStaffRole(authUser.role);
+    const aslabViewer = normalizeRole(authUser.role) === 'aslab';
+    const sessionQuery = aslabViewer
+      ? query(collection(db, 'sessions'))
+      : staffViewer
+        ? query(collection(db, 'sessions'), where('assistantId', '==', authUser.uid))
+        : query(collection(db, 'sessions'), where('participantIds', 'array-contains', authUser.uid));
     const unsubSessions = onSnapshot(
       sessionQuery,
       (snapshot) => {
@@ -199,9 +204,11 @@ export function AttendanceProvider({
       }
     );
 
-    const attendanceQuery = authUser.role === 'asisten'
-      ? query(collection(db, 'attendance'), where('assistantId', '==', authUser.uid))
-      : query(collection(db, 'attendance'), where('studentId', '==', authUser.uid));
+    const attendanceQuery = aslabViewer
+      ? query(collection(db, 'attendance'))
+      : staffViewer
+        ? query(collection(db, 'attendance'), where('assistantId', '==', authUser.uid))
+        : query(collection(db, 'attendance'), where('studentId', '==', authUser.uid));
     const unsubAttendance = onSnapshot(
       attendanceQuery,
       (snapshot) => {
@@ -226,7 +233,7 @@ export function AttendanceProvider({
       }
     );
 
-    const unsubClasses = authUser.role === 'asisten'
+    const unsubClasses = staffViewer
       ? onSnapshot(collection(db, 'classes'), (snapshot) => {
           setClasses(snapshot.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -237,7 +244,7 @@ export function AttendanceProvider({
         }, () => undefined)
       : () => undefined;
 
-    const unsubParticipants = authUser.role === 'asisten'
+    const unsubParticipants = staffViewer
       ? onSnapshot(collection(db, 'participants'), (snapshot) => {
           setParticipants(snapshot.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -275,7 +282,7 @@ export function AttendanceProvider({
       }
     );
 
-    const unsubUsers = authUser.role === 'asisten'
+    const unsubUsers = staffViewer
       ? onSnapshot(query(collection(db, 'users'), where('role', '==', 'praktikan')), (snapshot) => {
           setStudents(snapshot.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -296,7 +303,7 @@ export function AttendanceProvider({
 
   // Filter sessions based on role (asisten sees all; praktikan sees relevant sessions)
   const sessions = useMemo(() => {
-    if (!authUser || authUser.role === 'asisten') {
+    if (!authUser || isStaffRole(authUser.role)) {
       return allSessions;
     }
 
@@ -386,8 +393,8 @@ export function AttendanceProvider({
   useEffect(() => {
     if (!authUser) return;
 
-    // Only asisten can auto-close sessions
-    if (authUser.role !== 'asisten') return;
+    // Only staff (asprak/aslab) can auto-close sessions
+    if (!isStaffRole(authUser.role)) return;
     
     // Only run if we have sessions and are not in the middle of a merge operation
     if (mergingClasses || sessionsLoading) return;
@@ -1000,7 +1007,7 @@ export function AttendanceProvider({
   }, [allSessions, authUser, classes, participants]);
 
   useEffect(() => {
-    if (!authUser || authUser.role !== 'asisten') return;
+    if (!authUser || !isStaffRole(authUser.role)) return;
     if (
       !classesReady ||
       !participantsReady ||

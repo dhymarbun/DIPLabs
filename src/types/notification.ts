@@ -12,7 +12,11 @@ export type Laboratory = {
 export type PushNotificationType =
   | 'session_opened'
   | 'schedule_updated'
-  | 'permission_reviewed';
+  | 'permission_reviewed'
+  | 'invoice_created'
+  | 'payment_success'
+  | 'payment_failed'
+  | 'payment_follow_up';
 
 export type NotificationPayload = {
   type: PushNotificationType;
@@ -23,6 +27,10 @@ export type NotificationPayload = {
   decision?: 'approved' | 'rejected';
   studentId?: string;
   changes?: string[];
+  // Sprint 4 billing/payment fields.
+  invoiceId?: string;
+  transactionId?: string;
+  amount?: number;
 };
 
 export type FCMTokenData = {
