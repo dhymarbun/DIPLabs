@@ -1,0 +1,8 @@
+[server] listening on http://localhost:3000
+[server] API endpoints:
+  POST   /api/payments/midtrans/create
+  GET    /api/payments/:transactionId
+  POST   /api/payments/midtrans/webhook
+  GET    /health
+[server] starting Firestore listeners...
+[server] Firestore listeners active

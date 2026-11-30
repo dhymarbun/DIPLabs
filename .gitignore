@@ -8,3 +8,5 @@ server/node_modules/
 server/.env
 server/.env.example
 server/.env.local
+serviceAccountKey.json
+serviceAccountKey.json.example

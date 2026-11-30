@@ -6,6 +6,14 @@ import fs from 'fs';
 const PROJECT_ID = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'ppk-praktikum-43b39';
 const serviceAccountPath = path.resolve(process.cwd(), 'serviceAccountKey.json');
 
+// Emulator config: if env vars are set, firebase-admin will auto-connect to emulator
+if (process.env.FIRESTORE_EMULATOR_HOST) {
+  process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
+}
+if (process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+}
+
 function initAdmin(): void {
   if (getApps().length > 0) return;
 
