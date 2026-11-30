@@ -32,6 +32,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
   const [fcmToken, setFcmToken] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationLog[]>([]);
+  const [notificationError, setNotificationError] = useState<string | null>(null);
   const [isRegistering, setIsRegistering] = useState<boolean>(false);
   const registeredUidRef = useRef<string | null>(null);
   const registeringUidRef = useRef<string | null>(null);
@@ -77,8 +78,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           registeredUidRef.current = uid;
         }
         console.log('[DIPLabs notifications] registration complete:', Boolean(result.expoPushToken));
+        setNotificationError(null);
       } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Gagal mendaftarkan notifikasi.';
         console.error('[DIPLabs notifications] registration failed:', error);
+        if (!cancelled) setNotificationError(msg);
       } finally {
         if (registeringUidRef.current === uid) {
           registeringUidRef.current = null;
@@ -143,6 +147,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       expoPushToken,
       fcmToken,
       notifications,
+      notificationError,
       registerForPushNotifications,
       clearNotifications,
     }),
@@ -151,6 +156,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       expoPushToken,
       fcmToken,
       notifications,
+      notificationError,
       registerForPushNotifications,
       clearNotifications,
     ]

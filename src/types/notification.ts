@@ -62,6 +62,7 @@ export type NotificationContextValue = {
   expoPushToken: string | null;
   fcmToken: string | null;
   notifications: NotificationLog[];
+  notificationError: string | null;
   registerForPushNotifications: () => Promise<void>;
   clearNotifications: () => void;
 };

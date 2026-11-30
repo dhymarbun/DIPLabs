@@ -57,15 +57,22 @@ export async function getExpoPushTokenAsync(): Promise<string | null> {
   return result.data;
 }
 
-export async function saveTokenToUser(uid: string, tokenData: FCMTokenData): Promise<void> {
-  if (!isFirebaseConfigured) throw new Error('Firebase belum dikonfigurasi.');
-  const token = tokenData.expoPushToken ?? tokenData.fcmToken;
-  if (!token) throw new Error('Token push kosong.');
-  await updateDoc(doc(db, 'users', uid), {
-    fcmTokens: arrayUnion(token),
-    updatedAt: serverTimestamp(),
-  });
-  console.log('[DIPLabs notifications] token saved for user:', uid);
+export async function saveTokenToUser(uid: string, tokenData: FCMTokenData): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (!isFirebaseConfigured) return { ok: false, error: 'Firebase belum dikonfigurasi.' };
+    const token = tokenData.expoPushToken ?? tokenData.fcmToken;
+    if (!token) return { ok: false, error: 'Token push kosong.' };
+    await updateDoc(doc(db, 'users', uid), {
+      fcmTokens: arrayUnion(token),
+      updatedAt: serverTimestamp(),
+    });
+    console.log('[DIPLabs notifications] token saved for user:', uid);
+    return { ok: true };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Gagal menyimpan token push.';
+    console.error('[DIPLabs notifications] saveTokenToUser failed:', msg);
+    return { ok: false, error: msg };
+  }
 }
 
 export function createNotificationPayload(
@@ -191,7 +198,12 @@ export async function registerForPushNotificationsAsync(uid: string): Promise<{ 
   const permissionStatus = await requestNotificationPermissionsAsync();
   if (permissionStatus.status !== Notifications.PermissionStatus.GRANTED) return { expoPushToken: null, permissionStatus };
   const expoPushToken = await getExpoPushTokenAsync();
-  if (expoPushToken) await saveTokenToUser(uid, { expoPushToken, platform: Platform.OS as 'ios' | 'android', updatedAt: new Date().toISOString() });
+  if (expoPushToken) {
+    const result = await saveTokenToUser(uid, { expoPushToken, platform: Platform.OS as 'ios' | 'android', updatedAt: new Date().toISOString() });
+    if (!result.ok) {
+      console.warn('[DIPLabs notifications] Token obtained but failed to save to Firestore:', result.error);
+    }
+  }
   return { expoPushToken, permissionStatus };
 }
 

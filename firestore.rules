@@ -64,8 +64,9 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && request.auth.uid == uid
         && request.resource.data.role == resource.data.role
-        && request.resource.data.nim == resource.data.nim
-        && request.resource.data.email == resource.data.email;
+        && (!('email' in resource.data) || request.resource.data.email == resource.data.email)
+        && (!('nim' in resource.data) || request.resource.data.nim == resource.data.nim)
+        && (!('className' in resource.data) || request.resource.data.className == resource.data.className);
       allow delete: if false;
     }
 
