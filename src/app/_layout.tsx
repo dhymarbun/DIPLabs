@@ -99,33 +99,40 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="asisten/index"
+                name="asprak/index"
                 options={{
                   title: 'Jadwal Praktikum',
                 }}
               />
               <Stack.Screen
-                name="asisten/[sessionId]"
+                name="asprak/[sessionId]"
                 options={{
                   title: 'Detail Sesi',
                 }}
               />
               <Stack.Screen
-                name="asisten/rekap/[sessionId]"
+                name="asprak/rekap/[sessionId]"
                 options={{
                   title: 'Rekap Presensi',
                 }}
               />
               <Stack.Screen
-                name="asisten/praktikum"
+                name="asprak/praktikum"
                 options={{
                   title: 'Kelola Data Praktikum',
                 }}
               />
               <Stack.Screen
-                name="asisten/izin"
+                name="asprak/izin"
                 options={{
                   title: 'Pengajuan Izin Praktikan',
+                }}
+              />
+              <Stack.Screen
+                name="aslab/index"
+                options={{
+                  title: 'Dashboard Aslab',
+                  headerShown: false,
                 }}
               />
               <Stack.Screen name="praktikan/index" options={{ headerShown: false }} />

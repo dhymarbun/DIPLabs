@@ -9,8 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { StatusBadge } from '../../components/asisten/StatusBadge';
-import { formatIndonesianDate } from '../../components/asisten/SessionCard';
+import { StatusBadge } from '../../components/asprak/StatusBadge';
+import { formatIndonesianDate } from '../../components/asprak/SessionCard';
 import { useAttendance } from '../../context/AttendanceContext';
 import { formatCheckInTime } from './riwayat';
 import { usePermissions } from '../../context/PermissionContext';

@@ -3,8 +3,8 @@ import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'rea
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useAttendance } from '../../../context/AttendanceContext';
 import { useAuth } from '../../../context/AuthContext';
-import { StatusBadge } from '../../../components/asisten/StatusBadge';
-import { formatIndonesianDate } from '../../../components/asisten/SessionCard';
+import { StatusBadge } from '../../../components/asprak/StatusBadge';
+import { formatIndonesianDate } from '../../../components/asprak/SessionCard';
 import { formatCheckInTime } from '../riwayat';
 import { validateLocation } from '../../../services/location';
 import { Laboratory, LocationCheckResult } from '../../../types/location';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { StatusBadge } from '../asisten/StatusBadge';
-import { formatIndonesianDate } from '../asisten/SessionCard';
+import { StatusBadge } from '../asprak/StatusBadge';
+import { formatIndonesianDate } from '../asprak/SessionCard';
 import { PracticumSession } from '../../types/attendance';
 
 type PraktikanSessionCardProps = {
