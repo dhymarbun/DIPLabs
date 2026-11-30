@@ -25,6 +25,7 @@ import {
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
 import { isStaffRole } from '../services/sprint4/role';
+import { apiRequest } from '../services/sprint4/apiClient';
 
 const PermissionContext = createContext<PermissionContextValue | undefined>(
   undefined
@@ -200,6 +201,20 @@ export function PermissionProvider({
         await updatePermissionReviewDoc(requestId, decision, reviewer, note);
         const request = permissions.find((p) => p.id === requestId);
         if (request) {
+          // Call server to create/mark excused absence when approved
+          if (decision === 'approved') {
+            try {
+              await apiRequest(
+                '/api/permissions/process-approval',
+                {
+                  method: 'POST',
+                  body: { sessionId: request.sessionId, studentId: request.studentId },
+                }
+              );
+            } catch (e) {
+              console.error('[permissions/process-approval] server error:', e);
+            }
+          }
           sendPushNotificationToUsers(
             [request.studentId],
             createNotificationPayload('permission_reviewed', {

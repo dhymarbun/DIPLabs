@@ -29,6 +29,7 @@ import {
   updateLaboratoryDoc,
   deleteLaboratoryDoc,
 } from '../services/firestore';
+import { apiRequest } from '../services/sprint4/apiClient';
 import { isStaffRole, normalizeRole } from '../services/sprint4/role';
 import {
   AppUser,
@@ -487,6 +488,16 @@ export function AttendanceProvider({
             return { ok: false, reason: 'already-recorded' };
           }
           await createAttendanceDoc(newRecord);
+          // Call server to compute timing and create invoice
+          try {
+            await apiRequest(
+              '/api/attendance/process',
+              { method: 'POST', body: { sessionId, studentId } }
+            );
+          } catch (e) {
+            // Server call failure does not invalidate the local attendance record
+            console.error('[attendance/process] server error:', e);
+          }
           return optimisticSuccess;
         } catch {
           return { ok: false, reason: 'session-not-open' };

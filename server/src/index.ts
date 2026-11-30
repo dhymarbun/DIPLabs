@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import paymentsRouter from './routes/payments';
+import attendanceRouter from './routes/attendance';
+import permissionsRouter from './routes/permissions';
 import { db, COLLECTIONS, attendanceDocId, invoiceDocId } from './lib/firestore';
 import { computeTiming, nowIso } from './lib/time';
 import { processAttendanceCreation, processPermissionApproval } from './utils/invoice';
@@ -11,6 +13,8 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/payments', paymentsRouter);
+app.use('/api/attendance', attendanceRouter);
+app.use('/api/permissions', permissionsRouter);
 
 app.get('/health', (_req, res) => res.status(200).json({ ok: true }));
 app.get('/api/health', (_req, res) => res.status(200).json({ ok: true }));
