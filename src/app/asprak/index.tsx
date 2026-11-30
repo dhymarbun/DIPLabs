@@ -11,12 +11,13 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SessionCard } from '../../components/asisten/SessionCard';
+import { SessionCard } from '../../components/asprak/SessionCard';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { SessionStatus } from '../../types/attendance';
 import { colors } from '../../theme/tokens';
+import { isStaffRole } from '../../services/sprint4/role';
 
 type FilterType = 'all' | SessionStatus;
 
@@ -83,7 +84,7 @@ export default function AsistenScheduleScreen() {
     );
   }
 
-  if (!authUser || authUser.role !== 'asisten') {
+  if (!authUser || !isStaffRole(authUser.role)) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.center}>

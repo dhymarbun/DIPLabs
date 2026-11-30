@@ -9,9 +9,9 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ConfirmActionModal } from '../../components/asisten/ConfirmActionModal';
-import { formatIndonesianDate } from '../../components/asisten/SessionCard';
-import { StatusBadge } from '../../components/asisten/StatusBadge';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
+import { formatIndonesianDate } from '../../components/asprak/SessionCard';
+import { StatusBadge } from '../../components/asprak/StatusBadge';
 import { useAttendance } from '../../context/AttendanceContext';
 import { getScheduleStatus, getScheduleMessage } from '../../utils/sessionSchedule';
 import { colors } from '../../theme/tokens';

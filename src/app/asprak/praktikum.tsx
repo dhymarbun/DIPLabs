@@ -8,6 +8,7 @@ import { normalizeClassName } from '../../utils/classNames';
 import { Laboratory } from '../../types/notification';
 import { requestLocation } from '../../services/location';
 import { colors } from '../../theme/tokens';
+import { isStaffRole } from '../../services/sprint4/role';
 
 type TabKey = 'sessions' | 'classes' | 'participants' | 'laboratories';
 type FeedbackTone = 'error' | 'success' | 'info';
@@ -447,7 +448,7 @@ export default function ManagePracticumScreen() {
 
   const registeredStudentsHint = useMemo(() => students.filter((s) => (s.nim ?? '').trim().length > 0).slice(0, 8), [students]);
 
-  if (!authUser || authUser.role !== 'asisten') {
+  if (!authUser || !isStaffRole(authUser.role)) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.center}>

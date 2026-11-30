@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { isFirebaseConfigured } from '../../firebase/config';
+import { normalizeRole } from '../../services/sprint4/role';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -26,7 +27,10 @@ export default function LoginScreen() {
 
   useEffect(() => {
     if (!authLoading && authUser) {
-      router.replace(authUser.role === 'asisten' ? '/asisten' : '/praktikan');
+      const role = normalizeRole(authUser.role);
+      if (role === 'aslab') router.replace('/aslab');
+      else if (role === 'asprak') router.replace('/asprak');
+      else router.replace('/praktikan');
     }
   }, [authUser, authLoading, router]);
 

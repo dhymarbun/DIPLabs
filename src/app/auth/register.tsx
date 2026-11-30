@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { UserRole } from '../../types/attendance';
+import { normalizeRole } from '../../services/sprint4/role';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -33,7 +34,12 @@ export default function RegisterScreen() {
   const [classPickerOpen, setClassPickerOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (!authLoading && authUser) router.replace(authUser.role === 'asisten' ? '/asisten' : '/praktikan');
+    if (!authLoading && authUser) {
+      const role = normalizeRole(authUser.role);
+      if (role === 'aslab') router.replace('/aslab');
+      else if (role === 'asprak') router.replace('/asprak');
+      else router.replace('/praktikan');
+    }
   }, [authLoading, authUser, router]);
 
   useEffect(() => {
@@ -74,7 +80,10 @@ export default function RegisterScreen() {
         nim: nim.trim(),
         className,
       });
-      router.replace(role === 'asisten' ? '/asisten' : '/praktikan');
+      const normalizedRole = normalizeRole(role);
+      if (normalizedRole === 'aslab') router.replace('/aslab');
+      else if (normalizedRole === 'asprak') router.replace('/asprak');
+      else router.replace('/praktikan');
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Gagal mendaftarkan akun.'
