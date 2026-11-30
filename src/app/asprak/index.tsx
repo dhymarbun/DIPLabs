@@ -228,7 +228,7 @@ export default function AsistenScheduleScreen() {
                     key={session.id}
                     session={session}
                     attendanceCount={records.length}
-                    onPress={() => router.push(`/asisten/${session.id}`)}
+                    onPress={() => router.push(`/asprak/${session.id}`)}
                   />
                 );
               })}

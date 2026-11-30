@@ -81,7 +81,7 @@ export default function AsistenSessionDetailScreen() {
         <View style={styles.notFound}>
           <Text style={styles.notFoundText}>Sesi tidak ditemukan.</Text>
           <Pressable
-            onPress={() => router.replace('/asisten')}
+            onPress={() => router.replace('/asprak')}
             style={styles.backBtn}
           >
             <Text style={styles.backBtnText}>Kembali</Text>
@@ -255,7 +255,7 @@ export default function AsistenSessionDetailScreen() {
                 Daftar Hadir ({sessionRecords.length})
               </Text>
               <Pressable
-                onPress={() => router.push(`/asisten/rekap/${session.id}`)}
+                onPress={() => router.push(`/asprak/rekap/${session.id}`)}
               >
                 <Text style={styles.linkText}>Lihat Rekap →</Text>
               </Pressable>

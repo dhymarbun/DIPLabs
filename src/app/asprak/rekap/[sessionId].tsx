@@ -64,7 +64,7 @@ export default function AsistenSessionRecapScreen() {
         <View style={styles.notFound}>
           <Text style={styles.notFoundText}>Data sesi tidak ditemukan.</Text>
           <Pressable
-            onPress={() => router.replace('/asisten')}
+            onPress={() => router.replace('/asprak')}
             style={styles.backBtn}
           >
             <Text style={styles.backBtnText}>Kembali</Text>
