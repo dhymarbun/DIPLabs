@@ -15,7 +15,6 @@ import { useAttendance } from '../../context/AttendanceContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { PermissionStatus } from '../../types/attendance';
 import { colors } from '../../theme/tokens';
-import { isStaffRole } from '../../services/sprint4/role';
 
 type FilterStatus = 'all' | PermissionStatus;
 
@@ -76,22 +75,6 @@ export default function AsistenPermissionReviewScreen() {
       setProcessingId(null);
     }
   };
-
-  if (!authUser || !isStaffRole(authUser.role)) {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.center}>
-          <Text style={styles.guardTitle}>Akses Khusus Asisten</Text>
-          <Pressable
-            onPress={() => router.replace('/auth/login')}
-            style={styles.primaryBtn}
-          >
-            <Text style={styles.primaryBtnText}>Masuk</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.safeArea}>

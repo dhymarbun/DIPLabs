@@ -17,7 +17,6 @@ import { useAttendance } from '../../context/AttendanceContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { SessionStatus } from '../../types/attendance';
 import { colors } from '../../theme/tokens';
-import { isStaffRole } from '../../services/sprint4/role';
 
 type FilterType = 'all' | SessionStatus;
 
@@ -84,25 +83,6 @@ export default function AsistenScheduleScreen() {
     );
   }
 
-  if (!authUser || !isStaffRole(authUser.role)) {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.center}>
-          <Text style={styles.guardTitle}>Akses Khusus Asisten</Text>
-          <Text style={styles.guardSub}>
-            Silakan masuk menggunakan akun asisten terlebih dahulu.
-          </Text>
-          <Pressable
-            onPress={() => router.replace('/auth/login')}
-            style={styles.primaryBtn}
-          >
-            <Text style={styles.primaryBtnText}>Ke Halaman Login</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView
@@ -117,10 +97,10 @@ export default function AsistenScheduleScreen() {
           {/* User Header */}
           <View style={styles.profileRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.greeting}>{authUser.name}</Text>
+              <Text style={styles.greeting}>{authUser!.name}</Text>
               <Text style={styles.profileSub}>
-                Asisten • {authUser.nim ?? authUser.email}
-                {authUser.className ? ` (${authUser.className})` : ''}
+                Asisten • {authUser!.nim ?? authUser!.email}
+                {authUser!.className ? ` (${authUser!.className})` : ''}
               </Text>
             </View>
             <Pressable
@@ -137,7 +117,7 @@ export default function AsistenScheduleScreen() {
           {/* Menu Navigasi Cepat: CRUD Praktikum & Pemeriksaan Izin */}
           <View style={styles.quickNavRow}>
             <Pressable
-              onPress={() => router.push('/asisten/praktikum')}
+              onPress={() => router.push('/asprak/praktikum')}
               style={({ pressed }) => [
                 styles.quickNavCard,
                 pressed && styles.pressed,
@@ -150,7 +130,7 @@ export default function AsistenScheduleScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => router.push('/asisten/izin')}
+              onPress={() => router.push('/asprak/izin')}
               style={({ pressed }) => [
                 styles.quickNavCard,
                 pressed && styles.pressed,
