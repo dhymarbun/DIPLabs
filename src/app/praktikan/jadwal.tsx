@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   list: {
-    gap: 1,
+    gap: 2,
   },
   card: {
     borderRadius: radius.xl,

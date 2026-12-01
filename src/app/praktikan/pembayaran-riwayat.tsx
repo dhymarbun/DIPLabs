@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   container: { width: '100%', maxWidth: 640, gap: 14 },
-  headerCard: { borderRadius: radius.xl, borderWidth: 1, padding: 18 },
+  headerCard: { borderRadius: radius.xl, padding: 18 },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   },
   filterChipText: { fontSize: 12, fontWeight: '500' },
   filterChipTextActive: { fontWeight: '700' },
-  list: { gap: 1 },
+  list: { gap: 2 },
   card: { borderRadius: radius.xl, borderWidth: 1, padding: 18, gap: 8 },
   topRow: {
     flexDirection: 'row',

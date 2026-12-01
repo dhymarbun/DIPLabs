@@ -119,6 +119,7 @@ export function getGroupedCardRadius(index: number, total: number) {
   const isFirst = index === 0;
   const isLast = index === total - 1;
   return {
+    borderWidth: 0,
     borderTopLeftRadius: isFirst ? outer : inner,
     borderTopRightRadius: isFirst ? outer : inner,
     borderBottomLeftRadius: isLast ? outer : inner,

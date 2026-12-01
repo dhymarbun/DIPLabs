@@ -578,7 +578,6 @@ const styles = StyleSheet.create({
   noticeText: { fontSize: 13, fontWeight: '600', lineHeight: 19 },
   card: {
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 20,
     gap: 12,
   },

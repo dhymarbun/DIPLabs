@@ -665,7 +665,6 @@ const styles = StyleSheet.create({
   bentoCard: {
     flex: 1,
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 18,
     gap: 14,
   },
@@ -727,7 +726,6 @@ const styles = StyleSheet.create({
   },
   emptyTodayCard: {
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 20,
     gap: 4,
   },
@@ -740,7 +738,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   sessionList: {
-    gap: 1,
+    gap: 2,
   },
   sessionCard: {
     borderRadius: radius.xl,

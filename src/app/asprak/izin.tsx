@@ -400,7 +400,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   emptyCard: { backgroundColor: colors.card, borderRadius: 22, padding: 24, alignItems: 'center' },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
-  list: { gap: 1 },
+  list: { gap: 2 },
   card: { backgroundColor: colors.card, borderRadius: 22, padding: 20, gap: 10 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
   studentName: { fontSize: 15, fontWeight: '700', color: colors.ink },

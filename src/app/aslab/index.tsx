@@ -446,8 +446,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   logoutText: { fontSize: 12, fontWeight: '700', color: colors.dangerInk },
   heroBanner: {
     backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.xl,
     padding: 20,
     flexDirection: 'row',
@@ -463,7 +461,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   bentoCard: {
     flex: 1,
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 18,
     gap: 14,
   },
@@ -515,7 +512,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   refreshLink: { fontSize: 12, fontWeight: '700', color: colors.yellow },
-  labList: { gap: 1 },
+  labList: { gap: 2 },
   labCard: {
     backgroundColor: colors.card,
     borderRadius: radius.xl,

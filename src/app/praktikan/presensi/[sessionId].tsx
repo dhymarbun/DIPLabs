@@ -230,7 +230,6 @@ const styles = StyleSheet.create({
   container: { width: '100%', maxWidth: 640, gap: 16 },
   card: {
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 20,
     gap: 10,
   },

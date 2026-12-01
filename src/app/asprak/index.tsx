@@ -329,7 +329,7 @@ export default function AsistenScheduleScreen() {
               ) : null}
             </View>
           ) : (
-            <View style={{ gap: 1 }}>
+            <View style={{ gap: 2 }}>
               {filteredSessions.map((session, index) => {
                 const records = getAttendanceForSession(session.id);
                 return (
@@ -381,7 +381,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: radius.lg,
-    borderWidth: 1,
     padding: 10,
     gap: 10,
   },
@@ -442,7 +441,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  emptyState: { backgroundColor: colors.card, borderRadius: 22, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  emptyState: { backgroundColor: colors.card, borderRadius: 22, padding: 24, alignItems: 'center' },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptySubtitle: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   pageTitle: { color: colors.ink, fontSize: 24, lineHeight: 30, fontWeight: '700' },

@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   summaryValue: { fontSize: 36, fontWeight: '800' },
   summarySub: { fontSize: 12, fontWeight: '600', opacity: 0.85 },
   list: {
-    gap: 1,
+    gap: 2,
   },
   row: {
     flexDirection: 'row',

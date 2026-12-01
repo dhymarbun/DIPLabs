@@ -272,7 +272,6 @@ const styles = StyleSheet.create({
   brandPanel: {
     height: 184,
     borderRadius: radius.xl,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

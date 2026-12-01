@@ -276,5 +276,5 @@ const styles = StyleSheet.create({
   },
   filterChipText: { fontSize: 12, fontWeight: '500' },
   filterChipTextActive: { fontWeight: '700' },
-  list: { gap: 1 },
+  list: { gap: 2 },
 });

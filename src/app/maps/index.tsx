@@ -533,7 +533,6 @@ const styles = StyleSheet.create({
   labChipText: { fontSize: 12, fontWeight: '700' },
   card: {
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 20,
     gap: 8,
   },

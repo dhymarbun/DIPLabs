@@ -85,7 +85,6 @@ export function StateView({
 const styles = StyleSheet.create({
   container: {
     borderRadius: radius.xl,
-    borderWidth: 1,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
