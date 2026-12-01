@@ -2,10 +2,11 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 import {
   darkColors,
   lightColors,
@@ -30,8 +31,16 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [preference, setPreference] = useState<ThemePreference>('dark');
+  const [preference, setPreference] = useState<ThemePreference>('system');
   const [bottomNavHidden, setBottomNavHidden] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      Appearance.setColorScheme(preference === 'system' ? null : preference);
+    } catch {
+      // ignore on unsupported platforms
+    }
+  }, [preference]);
 
   const resolvedMode: ThemeMode =
     preference === 'system'

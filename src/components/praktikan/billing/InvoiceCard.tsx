@@ -5,6 +5,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import {
   formatRupiah,
   formatTimestampWIB,
+  getGroupedCardRadius,
   pressedFeedback,
   radius,
 } from '../../../theme/tokens';
@@ -39,9 +40,15 @@ type InvoiceCardProps = {
   invoice: FineInvoice;
   session?: PracticumSession;
   onPress: () => void;
+  groupPosition?: { index: number; total: number };
 };
 
-export function InvoiceCard({ invoice, session, onPress }: InvoiceCardProps) {
+export function InvoiceCard({
+  invoice,
+  session,
+  onPress,
+  groupPosition,
+}: InvoiceCardProps) {
   const { colors } = useTheme();
   const statusMeta = INVOICE_STATUS_META[invoice.status];
   const ctaLabel =
@@ -60,6 +67,7 @@ export function InvoiceCard({ invoice, session, onPress }: InvoiceCardProps) {
           backgroundColor: colors.card,
           borderColor: pressed ? colors.yellow : colors.border,
         },
+        groupPosition && getGroupedCardRadius(groupPosition.index, groupPosition.total),
         pressed && pressedFeedback,
       ]}
     >

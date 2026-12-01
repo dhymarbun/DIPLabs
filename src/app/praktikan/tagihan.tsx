@@ -210,10 +210,11 @@ export default function PraktikanTagihanScreen() {
             />
           ) : (
             <View style={styles.list}>
-              {filteredInvoices.map((invoice) => (
+              {filteredInvoices.map((invoice, index) => (
                 <InvoiceCard
                   key={invoice.id}
                   invoice={invoice}
+                  groupPosition={{ index, total: filteredInvoices.length }}
                   session={sessionMap.get(invoice.sessionId)}
                   onPress={() =>
                     router.push(`/praktikan/pembayaran/${invoice.id}`)
@@ -275,5 +276,5 @@ const styles = StyleSheet.create({
   },
   filterChipText: { fontSize: 12, fontWeight: '500' },
   filterChipTextActive: { fontWeight: '700' },
-  list: { gap: 12 },
+  list: { gap: 3 },
 });

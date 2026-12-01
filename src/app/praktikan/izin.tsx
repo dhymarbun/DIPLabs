@@ -15,7 +15,7 @@ import { usePermissions } from '../../context/PermissionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { StateView } from '../../components/shared/StateView';
 import { PillTone, StatusPill } from '../../components/shared/StatusPill';
-import { radius } from '../../theme/tokens';
+import { getGroupedCardRadius, radius } from '../../theme/tokens';
 
 const STATUS_META: Record<
   'pending' | 'approved' | 'rejected',
@@ -118,7 +118,7 @@ export default function PraktikanPermissionHistoryScreen() {
             />
           ) : (
             <View style={styles.list}>
-              {myPermissions.map((permission) => {
+              {myPermissions.map((permission, index) => {
                 const meta = STATUS_META[permission.status];
                 return (
                   <View
@@ -129,6 +129,7 @@ export default function PraktikanPermissionHistoryScreen() {
                         backgroundColor: colors.card,
                         borderColor: colors.border,
                       },
+                      getGroupedCardRadius(index, myPermissions.length),
                     ]}
                   >
                     <View style={styles.row}>
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   secondaryButtonText: { fontSize: 12, fontWeight: '700' },
-  list: { gap: 12 },
+  list: { gap: 3 },
   card: {
     borderRadius: radius.xl,
     borderWidth: 1,

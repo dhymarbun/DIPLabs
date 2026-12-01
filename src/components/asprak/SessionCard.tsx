@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PracticumSession } from '../../types/attendance';
 import { useTheme } from '../../context/ThemeContext';
 import { StatusBadge } from './StatusBadge';
-import { pressedFeedback, radius } from '../../theme/tokens';
+import { getGroupedCardRadius, pressedFeedback, radius } from '../../theme/tokens';
 
 type SessionCardProps = {
   session: PracticumSession;
   attendanceCount: number;
   onPress: () => void;
+  groupPosition?: { index: number; total: number };
 };
 
 export function formatIndonesianDate(isoDate: string): string {
@@ -42,9 +43,23 @@ export function SessionCard({
   session,
   attendanceCount,
   onPress,
+  groupPosition,
 }: SessionCardProps) {
   const { colors } = useTheme();
   const totalParticipants = session.participantIds?.length ?? 0;
+
+  const statusText =
+    session.status === 'open'
+      ? 'Dibuka'
+      : session.status === 'upcoming'
+        ? 'Belum Dibuka'
+        : 'Ditutup';
+  const statusColor =
+    session.status === 'open'
+      ? colors.successInk
+      : session.status === 'upcoming'
+        ? colors.warningInk
+        : colors.muted;
 
   return (
     <Pressable
@@ -55,17 +70,25 @@ export function SessionCard({
           backgroundColor: colors.card,
           borderColor: pressed ? colors.yellow : colors.border,
         },
+        groupPosition && [
+          getGroupedCardRadius(groupPosition.index, groupPosition.total),
+          { marginBottom: 0 },
+        ],
         pressed && pressedFeedback,
       ]}
     >
-      <View style={styles.topRow}>
-        <View style={[styles.classBadge, { backgroundColor: colors.sage }]}>
-          <Text style={[styles.classBadgeText, { color: colors.sageInk }]}>
-            {session.className}
-          </Text>
-        </View>
-        <StatusBadge status={session.status} size="sm" />
-      </View>
+      <Text
+        numberOfLines={1}
+        style={[styles.inlineMeta, { color: colors.muted }]}
+      >
+        <Text style={{ color: colors.ink, fontWeight: '700' }}>
+          {session.className}
+        </Text>
+        {' · '}
+        <Text style={{ color: statusColor, fontWeight: '700' }}>
+          {statusText}
+        </Text>
+      </Text>
 
       <Text style={[styles.title, { color: colors.ink }]}>
         {session.practicalName}
@@ -129,6 +152,11 @@ const styles = StyleSheet.create({
   },
   cardPressed: {
     opacity: 0.88,
+  },
+  inlineMeta: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 4,
   },
   topRow: {
     flexDirection: 'row',

@@ -15,7 +15,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
 import { SessionStatus } from '../../types/attendance';
-import { pressedFeedback, radius } from '../../theme/tokens';
+import {
+  getGroupedCardRadius,
+  pressedFeedback,
+  radius,
+} from '../../theme/tokens';
 
 type Filter = 'all' | SessionStatus;
 
@@ -166,7 +170,7 @@ export default function PraktikanScheduleScreen() {
             />
           ) : (
             <View style={styles.list}>
-              {shown.map((session) => {
+              {shown.map((session, index) => {
                 const isAttended = attended.has(session.id);
                 const pillTone =
                   session.status === 'open'
@@ -191,6 +195,7 @@ export default function PraktikanScheduleScreen() {
                         backgroundColor: colors.card,
                         borderColor: pressed ? colors.yellow : colors.border,
                       },
+                      getGroupedCardRadius(index, shown.length),
                       pressed && pressedFeedback,
                     ]}
                   >
@@ -319,7 +324,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   list: {
-    gap: 14,
+    gap: 3,
   },
   card: {
     borderRadius: radius.xl,

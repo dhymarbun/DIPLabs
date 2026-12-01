@@ -17,7 +17,12 @@ import { usePermissions } from '../../context/PermissionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { PermissionStatus } from '../../types/attendance';
-import { pressedFeedback, radius, ThemeColors } from '../../theme/tokens';
+import {
+  getGroupedCardRadius,
+  pressedFeedback,
+  radius,
+  ThemeColors,
+} from '../../theme/tokens';
 
 type FilterStatus = 'all' | PermissionStatus;
 
@@ -196,12 +201,18 @@ export default function AsistenPermissionReviewScreen() {
             </View>
           ) : (
             <View style={styles.list}>
-              {filteredRequests.map((req) => {
+              {filteredRequests.map((req, index) => {
                 const session = sessions.find((s) => s.id === req.sessionId);
                 const isBusy = processingId === req.id;
 
                 return (
-                  <View key={req.id} style={styles.card}>
+                  <View
+                    key={req.id}
+                    style={[
+                      styles.card,
+                      getGroupedCardRadius(index, filteredRequests.length),
+                    ]}
+                  >
                     <View style={styles.topRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.studentName}>
@@ -382,15 +393,15 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  errorBox: { backgroundColor: colors.rose, borderColor: colors.rose, borderWidth: 1, borderRadius: 20, padding: 12 },
+  errorBox: { backgroundColor: colors.rose, borderColor: colors.rose, borderWidth: 1, borderRadius: 14, padding: 12 },
   errorText: { color: colors.ink, fontSize: 12 },
-  feedbackBox: { backgroundColor: colors.success, borderColor: colors.success, borderWidth: 1, borderRadius: 20, padding: 12 },
+  feedbackBox: { backgroundColor: colors.success, borderColor: colors.success, borderWidth: 1, borderRadius: 14, padding: 12 },
   feedbackText: { color: colors.successInk, fontSize: 13, fontWeight: '600' },
-  emptyCard: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center' },
+  emptyCard: { backgroundColor: colors.card, borderRadius: 20, padding: 24, alignItems: 'center' },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
-  list: { gap: 12 },
-  card: { backgroundColor: colors.card, borderRadius: 28, padding: 20, gap: 10 },
+  list: { gap: 3 },
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 20, gap: 10 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
   studentName: { fontSize: 15, fontWeight: '700', color: colors.ink },
   sessionSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
@@ -402,10 +413,10 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   statusTextPending: { color: colors.ink },
   statusTextApproved: { color: colors.successInk },
   statusTextRejected: { color: colors.danger },
-  reasonBox: { backgroundColor: colors.canvas, borderRadius: 20, padding: 10 },
+  reasonBox: { backgroundColor: colors.canvas, borderRadius: 14, padding: 10 },
   reasonLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, marginBottom: 2 },
   reasonText: { fontSize: 13, color: colors.ink, lineHeight: 19 },
-  aiBox: { backgroundColor: colors.lavender, borderRadius: 20, padding: 10 },
+  aiBox: { backgroundColor: colors.lavender, borderRadius: 14, padding: 10 },
   aiLabel: { fontSize: 11, fontWeight: '600', color: colors.ink },
   aiValue: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 2 },
   reviewSection: { gap: 8, marginTop: 2 },

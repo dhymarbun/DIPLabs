@@ -329,14 +329,15 @@ export default function AsistenScheduleScreen() {
               ) : null}
             </View>
           ) : (
-            <View>
-              {filteredSessions.map((session) => {
+            <View style={{ gap: 3 }}>
+              {filteredSessions.map((session, index) => {
                 const records = getAttendanceForSession(session.id);
                 return (
                   <SessionCard
                     key={session.id}
                     session={session}
                     attendanceCount={records.length}
+                    groupPosition={{ index, total: filteredSessions.length }}
                     onPress={() => router.push(`/asprak/${session.id}`)}
                   />
                 );
@@ -413,13 +414,13 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   tileTitle: { fontSize: 14, fontWeight: '700' },
   tileSub: { fontSize: 12, fontWeight: '500' },
   quickNavRow: { flexDirection: 'row', gap: 10 },
-  quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 28, padding: 16, borderWidth: 1, borderColor: colors.border },
+  quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border },
   quickNavHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   quickNavTitle: { fontSize: 14, fontWeight: '700', color: colors.yellowSoftInk },
   quickNavSub: { fontSize: 12, color: colors.muted, marginTop: 4 },
   badgePending: { backgroundColor: colors.yellow, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
   badgePendingText: { color: colors.yellowInk, fontSize: 11, fontWeight: '700' },
-  errorBanner: { backgroundColor: colors.dangerBg, borderColor: colors.danger, borderWidth: 1, borderRadius: 20, padding: 12 },
+  errorBanner: { backgroundColor: colors.dangerBg, borderColor: colors.danger, borderWidth: 1, borderRadius: 14, padding: 12 },
   errorBannerText: { color: colors.dangerInk, fontSize: 12 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.975 }] },
   filterTrack: {
@@ -441,7 +442,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  emptyState: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  emptyState: { backgroundColor: colors.card, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptySubtitle: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   pageTitle: { color: colors.ink, fontSize: 24, lineHeight: 30, fontWeight: '700' },

@@ -21,7 +21,12 @@ import { StatusPill } from '../../components/shared/StatusPill';
 import { StatusBadge } from '../../components/asprak/StatusBadge';
 import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
-import { formatRupiah, pressedFeedback, radius } from '../../theme/tokens';
+import {
+  formatRupiah,
+  getGroupedCardRadius,
+  pressedFeedback,
+  radius,
+} from '../../theme/tokens';
 
 function getTodayLocalIso(): string {
   const now = new Date();
@@ -113,10 +118,24 @@ export default function PraktikanHomeScreen() {
     [baseSessions]
   );
 
-  const todaySessions = useMemo(
-    () => baseSessions.filter((s) => s.date === todayIso),
-    [baseSessions, todayIso]
-  );
+  const todaySessions = useMemo(() => {
+    const statusOrder = { open: 0, upcoming: 1, closed: 2 } as const;
+    const now = new Date();
+    const nowHHmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    return baseSessions
+      .filter((s) => {
+        if (s.date !== todayIso) return false;
+        if (s.status === 'open') return true;
+        if (s.endTime && s.endTime <= nowHHmm) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const diff = statusOrder[a.status] - statusOrder[b.status];
+        if (diff !== 0) return diff;
+        return a.startTime.localeCompare(b.startTime);
+      });
+  }, [baseSessions, todayIso]);
 
   const unpaidSummary = useMemo(() => {
     const unpaid = myInvoices.filter(
@@ -441,8 +460,29 @@ export default function PraktikanHomeScreen() {
               </View>
             ) : (
               <View style={styles.sessionList}>
-                {todaySessions.map((session) => {
+                {todaySessions.map((session, index) => {
                   const isAttended = attendedSessionIds.has(session.id);
+                  const statusText =
+                    session.status === 'open'
+                      ? 'Dibuka'
+                      : session.status === 'upcoming'
+                        ? 'Belum Dibuka'
+                        : 'Ditutup';
+                  const statusColor =
+                    session.status === 'open'
+                      ? colors.successInk
+                      : session.status === 'upcoming'
+                        ? colors.warningInk
+                        : colors.muted;
+                  const presenceText = isAttended
+                    ? 'Sudah Presensi'
+                    : session.status === 'open'
+                      ? 'Belum Presensi'
+                      : null;
+                  const presenceColor = isAttended
+                    ? colors.successInk
+                    : colors.warningInk;
+
                   return (
                     <Pressable
                       key={session.id}
@@ -453,56 +493,47 @@ export default function PraktikanHomeScreen() {
                           backgroundColor: colors.card,
                           borderColor: pressed ? colors.yellow : colors.border,
                         },
+                        getGroupedCardRadius(index, todaySessions.length),
                         pressed && pressedFeedback,
                       ]}
                     >
-                      <View style={styles.sessionTop}>
-                        <Text
-                          style={[
-                            styles.classTag,
-                            {
-                              backgroundColor: colors.sage,
-                              color: colors.sageInk,
-                            },
-                          ]}
-                        >
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.sessionInlineMeta, { color: colors.muted }]}
+                      >
+                        <Text style={{ color: colors.ink, fontWeight: '700' }}>
                           {session.className}
                         </Text>
-                        <StatusBadge status={session.status} size="sm" />
-                      </View>
+                        {' · '}
+                        <Text style={{ color: statusColor, fontWeight: '700' }}>
+                          {statusText}
+                        </Text>
+                        {presenceText ? (
+                          <>
+                            {' · '}
+                            <Text
+                              style={{ color: presenceColor, fontWeight: '700' }}
+                            >
+                              {presenceText}
+                            </Text>
+                          </>
+                        ) : null}
+                      </Text>
+
                       <Text
                         style={[styles.sessionTitle, { color: colors.ink }]}
                       >
                         {session.practicalName}
                       </Text>
-                      <Text
-                        style={[styles.sessionMeta, { color: colors.muted }]}
-                      >
-                        {session.startTime}–{session.endTime} WIB
-                        {session.room ? ` · ${session.room}` : ''}
-                      </Text>
-                      <View
-                        style={[
-                          styles.sessionFooter,
-                          { borderTopColor: colors.border },
-                        ]}
-                      >
-                        {isAttended ? (
-                          <StatusPill label="Sudah Presensi" tone="success" />
-                        ) : session.status === 'open' ? (
-                          <StatusPill label="Belum Presensi" tone="warning" />
-                        ) : (
-                          <Text
-                            style={[
-                              styles.sessionFooterMuted,
-                              { color: colors.muted },
-                            ]}
-                          >
-                            {session.status === 'closed'
-                              ? 'Presensi berakhir'
-                              : 'Belum dibuka'}
-                          </Text>
-                        )}
+
+                      <View style={styles.sessionBottomRow}>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.sessionMeta, { color: colors.muted }]}
+                        >
+                          {session.startTime}–{session.endTime} WIB
+                          {session.room ? ` · ${session.room}` : ''}
+                        </Text>
                         <Text
                           style={[
                             styles.sessionDetailLink,
@@ -709,12 +740,24 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   sessionList: {
-    gap: 12,
+    gap: 3,
   },
   sessionCard: {
     borderRadius: radius.xl,
     borderWidth: 1,
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+    gap: 5,
+  },
+  sessionInlineMeta: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  sessionBottomRow: {
+    marginTop: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
   sessionTop: {

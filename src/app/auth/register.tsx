@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: 14,
     minHeight: 50,
     paddingHorizontal: 15,
     paddingVertical: 12,
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: 14,
     minHeight: 50,
     paddingRight: 10,
   },
@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
   },
   classSelect: {
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: 14,
     minHeight: 50,
     paddingHorizontal: 14,
     flexDirection: 'row',

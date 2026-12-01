@@ -21,7 +21,13 @@ import { StatusPill } from '../../components/shared/StatusPill';
 import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
 import { useTheme } from '../../context/ThemeContext';
-import { formatRupiah, pressedFeedback, radius, ThemeColors } from '../../theme/tokens';
+import {
+  formatRupiah,
+  getGroupedCardRadius,
+  pressedFeedback,
+  radius,
+  ThemeColors,
+} from '../../theme/tokens';
 
 export default function AslabHomeScreen() {
   const router = useRouter();
@@ -348,7 +354,7 @@ export default function AslabHomeScreen() {
             />
           ) : (
             <View style={styles.labList}>
-              {laboratories.map((lab) => {
+              {laboratories.map((lab, index) => {
                 const labSessions = sessions.filter(
                   (s) =>
                     s.labId === lab.id ||
@@ -358,7 +364,13 @@ export default function AslabHomeScreen() {
                 const active = labSessions.find((s) => s.status === 'open');
                 const upcoming = labSessions.find((s) => s.status === 'upcoming');
                 return (
-                  <View key={lab.id} style={styles.labCard}>
+                  <View
+                    key={lab.id}
+                    style={[
+                      styles.labCard,
+                      getGroupedCardRadius(index, laboratories.length),
+                    ]}
+                  >
                     <View style={styles.labHeader}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.labName}>{lab.name}</Text>
@@ -503,7 +515,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   refreshLink: { fontSize: 12, fontWeight: '700', color: colors.yellow },
-  labList: { gap: 12 },
+  labList: { gap: 3 },
   labCard: {
     backgroundColor: colors.card,
     borderRadius: radius.xl,
