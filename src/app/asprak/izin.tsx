@@ -13,8 +13,9 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { usePermissions } from '../../context/PermissionContext';
+import { useTheme } from '../../context/ThemeContext';
 import { PermissionStatus } from '../../types/attendance';
-import { colors } from '../../theme/tokens';
+import { ThemeColors } from '../../theme/tokens';
 
 type FilterStatus = 'all' | PermissionStatus;
 
@@ -26,6 +27,8 @@ const STATUS_LABELS: Record<PermissionStatus, string> = {
 
 export default function AsistenPermissionReviewScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { authUser } = useAuth();
   const { sessions } = useAttendance();
   const {
@@ -59,7 +62,7 @@ export default function AsistenPermissionReviewScreen() {
       setFeedback({
         message:
           decision === 'approved'
-            ? 'Pengajuan izin disetujui.'
+            ? 'Pengajuan izin disetujui. Status kehadiran praktikan otomatis tercatat sebagai Izin (bebas denda).'
             : 'Pengajuan izin ditolak.',
         isError: false,
       });
@@ -268,7 +271,7 @@ export default function AsistenPermissionReviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },

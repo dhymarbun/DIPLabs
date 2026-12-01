@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,13 +9,15 @@ import {
   Image,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { SessionCard } from '../../components/asprak/SessionCard';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
-import { usePermissions } from '../../context/PermissionContext';
+import { useTheme } from '../../context/ThemeContext';
+import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
 import { SessionStatus } from '../../types/attendance';
-import { colors } from '../../theme/tokens';
+import { ThemeColors } from '../../theme/tokens';
 
 type FilterType = 'all' | SessionStatus;
 
@@ -30,6 +31,8 @@ const FILTER_OPTIONS: { key: FilterType; label: string }[] = [
 export default function AsistenScheduleScreen() {
   const router = useRouter();
   const { authUser, authLoading, logout } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const {
     sessions,
     sessionsLoading,
@@ -37,7 +40,6 @@ export default function AsistenScheduleScreen() {
     getAttendanceForSession,
     seedInitialData,
   } = useAttendance();
-  const { pendingPermissions } = usePermissions();
 
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
   const [seeding, setSeeding] = useState<boolean>(false);
@@ -74,17 +76,21 @@ export default function AsistenScheduleScreen() {
 
   if (authLoading) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color={colors.yellow} />
           <Text style={styles.loadingText}>Memuat data akun...</Text>
         </View>
       </SafeAreaView>
     );
   }
 
+  if (!authUser) {
+    return null;
+  }
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -92,15 +98,16 @@ export default function AsistenScheduleScreen() {
         <View style={styles.container}>
           <View style={styles.brandHeader}>
             <Image source={require('../../../assets/diplabs-logo.png')} resizeMode="contain" style={styles.headerLogo} accessibilityLabel="Logo DIPLabs" />
-            <Text style={styles.pageTitle}>Dashboard Asisten</Text>
+            <Text style={[styles.pageTitle, { flex: 1 }]}>Dashboard Asprak</Text>
+            <ThemeToggleButton compact />
           </View>
           {/* User Header */}
           <View style={styles.profileRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.greeting}>{authUser!.name}</Text>
+              <Text style={styles.greeting}>{authUser.name}</Text>
               <Text style={styles.profileSub}>
-                Asisten • {authUser!.nim ?? authUser!.email}
-                {authUser!.className ? ` (${authUser!.className})` : ''}
+                {authUser.nim ?? authUser.email}
+                {authUser.className ? ` (${authUser.className})` : ''}
               </Text>
             </View>
             <Pressable
@@ -111,44 +118,6 @@ export default function AsistenScheduleScreen() {
               ]}
             >
               <Text style={styles.logoutBtnText}>Keluar</Text>
-            </Pressable>
-          </View>
-
-          {/* Menu Navigasi Cepat: CRUD Praktikum & Pemeriksaan Izin */}
-          <View style={styles.quickNavRow}>
-            <Pressable
-              onPress={() => router.push('/asprak/praktikum')}
-              style={({ pressed }) => [
-                styles.quickNavCard,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.quickNavTitle}>Kelola Praktikum</Text>
-              <Text style={styles.quickNavSub}>
-                Kelas, peserta, & jadwal sesi
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/asprak/izin')}
-              style={({ pressed }) => [
-                styles.quickNavCard,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.quickNavHeader}>
-                <Text style={styles.quickNavTitle}>Daftar Izin</Text>
-                {pendingPermissions.length > 0 ? (
-                  <View style={styles.badgePending}>
-                    <Text style={styles.badgePendingText}>
-                      {pendingPermissions.length}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.quickNavSub}>
-                Periksa alasan & klasifikasi AI
-              </Text>
             </Pressable>
           </View>
 
@@ -240,42 +209,42 @@ export default function AsistenScheduleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
-  scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 10 },
   loadingText: { fontSize: 13, color: colors.muted },
   guardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
   guardSub: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   primaryBtn: { backgroundColor: colors.yellow, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, marginTop: 6 },
-  primaryBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  profileRow: { backgroundColor: colors.card, borderRadius: 28, padding: 14, borderWidth: 1, borderColor: colors.card, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  greeting: { fontSize: 24, fontWeight: '600', color: colors.ink },
+  primaryBtnText: { color: colors.yellowInk, fontSize: 13, fontWeight: '700' },
+  profileRow: { backgroundColor: colors.card, borderRadius: 28, padding: 16, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  greeting: { fontSize: 20, fontWeight: '700', color: colors.ink },
   profileSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  logoutBtn: { backgroundColor: colors.rose, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  logoutBtnText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  logoutBtn: { backgroundColor: colors.rose, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
+  logoutBtnText: { fontSize: 12, fontWeight: '700', color: colors.roseInk },
   quickNavRow: { flexDirection: 'row', gap: 10 },
-  quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 28, padding: 14, borderWidth: 1, borderColor: colors.yellowSoft },
+  quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 28, padding: 16, borderWidth: 1, borderColor: colors.border },
   quickNavHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  quickNavTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  quickNavSub: { fontSize: 12, color: colors.muted, marginTop: 3 },
-  badgePending: { backgroundColor: colors.ink, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
-  badgePendingText: { color: colors.card, fontSize: 11, fontWeight: '700' },
-  errorBanner: { backgroundColor: colors.rose, borderColor: colors.rose, borderWidth: 1, borderRadius: 20, padding: 12 },
-  errorBannerText: { color: colors.ink, fontSize: 12 },
-  pressed: { opacity: 0.85 },
+  quickNavTitle: { fontSize: 14, fontWeight: '700', color: colors.yellowSoftInk },
+  quickNavSub: { fontSize: 12, color: colors.muted, marginTop: 4 },
+  badgePending: { backgroundColor: colors.yellow, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  badgePendingText: { color: colors.yellowInk, fontSize: 11, fontWeight: '700' },
+  errorBanner: { backgroundColor: colors.dangerBg, borderColor: colors.danger, borderWidth: 1, borderRadius: 20, padding: 12 },
+  errorBannerText: { color: colors.dangerInk, fontSize: 12 },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.975 }] },
   filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   filterChipActive: { backgroundColor: colors.yellow, borderColor: colors.yellow },
   filterChipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  filterChipTextActive: { color: colors.ink },
-  emptyState: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.card },
+  filterChipTextActive: { color: colors.yellowInk },
+  emptyState: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptySubtitle: { fontSize: 13, color: colors.muted, textAlign: 'center' },
-  pageTitle: { color: colors.ink, fontSize: 32, lineHeight: 38, fontWeight: '500' },
+  pageTitle: { color: colors.ink, fontSize: 24, lineHeight: 30, fontWeight: '700' },
   brandHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerLogo: { width: 42, height: 36 },
-  seedBtn: { marginTop: 14, backgroundColor: colors.sage, borderColor: colors.sage, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
-  seedBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  headerLogo: { width: 38, height: 34 },
+  seedBtn: { marginTop: 14, backgroundColor: colors.sage, borderColor: colors.border, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
+  seedBtnText: { color: colors.sageInk, fontSize: 13, fontWeight: '700' },
 });

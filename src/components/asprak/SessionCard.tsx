@@ -1,7 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PracticumSession } from '../../types/attendance';
+import { useTheme } from '../../context/ThemeContext';
 import { StatusBadge } from './StatusBadge';
+import { pressedFeedback, radius } from '../../theme/tokens';
 
 type SessionCardProps = {
   session: PracticumSession;
@@ -41,50 +43,77 @@ export function SessionCard({
   attendanceCount,
   onPress,
 }: SessionCardProps) {
+  const { colors } = useTheme();
   const totalParticipants = session.participantIds?.length ?? 0;
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: colors.card,
+          borderColor: pressed ? colors.yellow : colors.border,
+        },
+        pressed && pressedFeedback,
+      ]}
     >
       <View style={styles.topRow}>
-        <View style={styles.classBadge}>
-          <Text style={styles.classBadgeText}>{session.className}</Text>
+        <View style={[styles.classBadge, { backgroundColor: colors.sage }]}>
+          <Text style={[styles.classBadgeText, { color: colors.sageInk }]}>
+            {session.className}
+          </Text>
         </View>
         <StatusBadge status={session.status} size="sm" />
       </View>
 
-      <Text style={styles.title}>{session.practicalName}</Text>
+      <Text style={[styles.title, { color: colors.ink }]}>
+        {session.practicalName}
+      </Text>
 
-      <View style={styles.metaContainer}>
+      <View
+        style={[
+          styles.metaContainer,
+          { borderTopColor: colors.border, borderBottomColor: colors.border },
+        ]}
+      >
         <View style={styles.metaRow}>
-          <Text style={styles.metaLabel}>Jadwal</Text>
-          <Text style={styles.metaValue}>
+          <Text style={[styles.metaLabel, { color: colors.muted }]}>Jadwal</Text>
+          <Text style={[styles.metaValue, { color: colors.ink }]}>
             {formatIndonesianDate(session.date)} • {session.startTime}–
             {session.endTime}
           </Text>
         </View>
         {session.room ? (
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Ruangan</Text>
-            <Text style={styles.metaValue}>{session.room}</Text>
+            <Text style={[styles.metaLabel, { color: colors.muted }]}>
+              Ruangan
+            </Text>
+            <Text style={[styles.metaValue, { color: colors.ink }]}>
+              {session.room}
+            </Text>
           </View>
         ) : null}
         {session.assistantName ? (
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Asisten</Text>
-            <Text style={styles.metaValue}>{session.assistantName}</Text>
+            <Text style={[styles.metaLabel, { color: colors.muted }]}>
+              Asprak
+            </Text>
+            <Text style={[styles.metaValue, { color: colors.ink }]}>
+              {session.assistantName}
+            </Text>
           </View>
         ) : null}
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.attendanceCountText}>
+        <Text style={[styles.attendanceCountText, { color: colors.muted }]}>
           {attendanceCount}
           {totalParticipants > 0 ? `/${totalParticipants}` : ''} hadir
         </Text>
-        <Text style={styles.detailLink}>Detail →</Text>
+        <Text style={[styles.detailLink, { color: colors.yellow }]}>
+          Detail →
+        </Text>
       </View>
     </Pressable>
   );
@@ -92,14 +121,14 @@ export function SessionCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 24,
-    marginBottom: 16,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    overflow: 'hidden',
+    padding: 20,
+    marginBottom: 14,
   },
   cardPressed: {
-    opacity: 0.9,
-    backgroundColor: '#FFF8E8',
+    opacity: 0.88,
   },
   topRow: {
     flexDirection: 'row',
@@ -109,26 +138,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   classBadge: {
-    backgroundColor: '#F2F1ED',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
   classBadgeText: {
-    color: '#232420',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   title: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#232420',
-    lineHeight: 21,
+    fontSize: 16,
+    fontWeight: '700',
+    lineHeight: 22,
     marginBottom: 10,
   },
   metaContainer: {
     gap: 5,
     paddingVertical: 10,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
   },
   metaRow: {
     flexDirection: 'row',
@@ -137,11 +165,9 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: 13,
-    color: '#5E5F58',
   },
   metaValue: {
     fontSize: 13,
-    color: '#232420',
     fontWeight: '500',
     flex: 1,
     textAlign: 'right',
@@ -155,11 +181,9 @@ const styles = StyleSheet.create({
   attendanceCountText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#5E5F58',
   },
   detailLink: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#232420',
+    fontWeight: '700',
   },
 });

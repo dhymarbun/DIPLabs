@@ -199,7 +199,7 @@ export function AttendanceProvider({
       },
       (err) => {
         setAttendanceError(
-          err.message || 'Gagal memuat jadwal sesi dari Firestore.'
+          `[sessions] ${err.message || 'Gagal memuat jadwal sesi dari Firestore.'}`
         );
         setSessionsLoading(false);
       }
@@ -229,7 +229,7 @@ export function AttendanceProvider({
       },
       (err) => {
         setAttendanceError(
-          err.message || 'Gagal memuat data presensi dari Firestore.'
+          `[attendance] ${err.message || 'Gagal memuat data presensi dari Firestore.'}`
         );
       }
     );
@@ -277,7 +277,7 @@ export function AttendanceProvider({
       },
       (err) => {
         setAttendanceError(
-          err.message || 'Gagal memuat data laboratorium dari Firestore.'
+          `[laboratories] ${err.message || 'Gagal memuat data laboratorium dari Firestore.'}`
         );
         setLaboratoriesLoading(false);
       }

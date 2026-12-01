@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '../../context/ThemeContext';
 import { SessionStatus } from '../../types/attendance';
 
 type StatusBadgeProps = {
@@ -7,42 +8,37 @@ type StatusBadgeProps = {
   size?: 'sm' | 'md';
 };
 
-const STATUS_CONFIG: Record<
-  SessionStatus,
-  { label: string; bg: string; text: string; dot: string; border: string }
-> = {
-  upcoming: {
-    label: 'Belum Dibuka',
-    bg: '#FFF1CE',
-    text: '#875B18',
-    dot: '#875B18',
-    border: '#FFF1CE',
-  },
-  open: {
-    label: 'Dibuka',
-    bg: '#E3E7D8',
-    text: '#436D2B',
-    dot: '#436D2B',
-    border: '#E3E7D8',
-  },
-  closed: {
-    label: 'Ditutup',
-    bg: '#E7E5DF',
-    text: '#5E5F58',
-    dot: '#5E5F58',
-    border: '#E7E5DF',
-  },
-};
-
 export function StatusBadge({ status, size = 'md' }: StatusBadgeProps) {
-  const config = STATUS_CONFIG[status];
+  const { colors } = useTheme();
+
+  const config =
+    status === 'open'
+      ? {
+          label: 'Dibuka',
+          bg: colors.success,
+          text: colors.successInk,
+          dot: colors.successInk,
+        }
+      : status === 'upcoming'
+        ? {
+            label: 'Belum Dibuka',
+            bg: colors.warningBg,
+            text: colors.warningInk,
+            dot: colors.warningInk,
+          }
+        : {
+            label: 'Ditutup',
+            bg: colors.cardAlt,
+            text: colors.muted,
+            dot: colors.muted,
+          };
 
   return (
     <View
       style={[
         styles.badge,
         size === 'sm' ? styles.badgeSm : styles.badgeMd,
-        { backgroundColor: config.bg, borderColor: config.border },
+        { backgroundColor: config.bg, borderColor: config.bg },
       ]}
     >
       <View style={[styles.dot, { backgroundColor: config.dot }]} />

@@ -11,7 +11,7 @@ service cloud.firestore {
     }
 
     function role() {
-      return get(userPath()).data.role;
+      return exists(userPath()) ? get(userPath()).data.role : '';
     }
 
     // Sprint 4 roles. Legacy `asisten` accounts are treated as `asprak`.
@@ -92,8 +92,11 @@ service cloud.firestore {
 
     // sessions/{sessionId}
     match /sessions/{sessionId} {
-      allow read: if isSignedIn() && (isStaff() ||
-        (resource.data.participantIds is list && request.auth.uid in resource.data.participantIds));
+      allow read: if isSignedIn() && (
+        request.auth.uid in resource.data.participantIds ||
+        resource.data.assistantId == request.auth.uid ||
+        isStaff()
+      );
       allow create: if isStaff()
         && (isAslab() || request.resource.data.assistantId == request.auth.uid);
       allow update: if isStaff()
@@ -108,9 +111,9 @@ service cloud.firestore {
     // Timing/fee fields are server-only and must never be written by clients.
     match /attendance/{attendanceDocId} {
       allow read: if isSignedIn() && (
-        (isPraktikan() && resource.data.studentId == request.auth.uid) ||
-        isAslab() ||
-        (isAsprak() && isSessionAssistant(resource.data.sessionId))
+        resource.data.studentId == request.auth.uid ||
+        resource.data.assistantId == request.auth.uid ||
+        isAslab()
       );
       allow create: if isPraktikan()
         && request.resource.data.studentId == request.auth.uid
@@ -129,9 +132,9 @@ service cloud.firestore {
     // permissionRequests/{requestId}
     match /permissionRequests/{requestId} {
       allow read: if isSignedIn() && (
-        (isPraktikan() && resource.data.studentId == request.auth.uid) ||
-        isAslab() ||
-        (isAsprak() && resource.data.assistantId == request.auth.uid)
+        resource.data.studentId == request.auth.uid ||
+        resource.data.assistantId == request.auth.uid ||
+        isAslab()
       );
       allow create: if isPraktikan()
         && request.resource.data.studentId == request.auth.uid
@@ -176,8 +179,8 @@ service cloud.firestore {
     // fineInvoices/{invoiceId} — server-only writes.
     match /fineInvoices/{invoiceId} {
       allow read: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid ||
         isAslab() ||
-        (isPraktikan() && resource.data.studentId == request.auth.uid) ||
         (isAsprak() && isSessionAssistant(resource.data.sessionId))
       );
       allow write: if false;
@@ -186,8 +189,8 @@ service cloud.firestore {
     // paymentTransactions/{transactionId} — server-only writes.
     match /paymentTransactions/{transactionId} {
       allow read: if isSignedIn() && (
-        isAslab() ||
-        (isPraktikan() && resource.data.studentId == request.auth.uid)
+        resource.data.studentId == request.auth.uid ||
+        isAslab()
       );
       allow write: if false;
     }

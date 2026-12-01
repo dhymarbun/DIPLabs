@@ -12,9 +12,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { formatIndonesianDate } from '../../components/asprak/SessionCard';
 import { StatusBadge } from '../../components/asprak/StatusBadge';
+import { StatusPill } from '../../components/shared/StatusPill';
 import { useAttendance } from '../../context/AttendanceContext';
+import { useTheme } from '../../context/ThemeContext';
 import { getScheduleStatus, getScheduleMessage } from '../../utils/sessionSchedule';
-import { colors } from '../../theme/tokens';
+import { ThemeColors } from '../../theme/tokens';
 
 export function formatCheckInTime(isoString: string): string {
   const date = new Date(isoString);
@@ -27,6 +29,8 @@ export function formatCheckInTime(isoString: string): string {
 
 export default function AsistenSessionDetailScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const {
     sessions,
@@ -271,6 +275,8 @@ export default function AsistenSessionDetailScreen() {
                   const student = students.find(
                     (s) => s.id === record.studentId
                   );
+                  const isExcused = record.status === 'excused';
+                  const isLate = !isExcused && record.timing === 'late';
                   return (
                     <View
                       key={`${record.sessionId}-${record.studentId}`}
@@ -284,6 +290,18 @@ export default function AsistenSessionDetailScreen() {
                         <Text style={styles.recordSub}>
                           {student?.nim ?? record.studentId}
                         </Text>
+                        <View style={styles.recordBadgeRow}>
+                          {isExcused ? (
+                            <StatusPill label="Izin (Bebas Denda)" tone="lavender" />
+                          ) : isLate ? (
+                            <StatusPill
+                              label={`Terlambat ${record.lateMinutes ?? 0}m`}
+                              tone="danger"
+                            />
+                          ) : (
+                            <StatusPill label="Tepat Waktu" tone="success" />
+                          )}
+                        </View>
                       </View>
                       <Text style={styles.recordTime}>
                         {formatCheckInTime(record.checkedInAt)}
@@ -314,7 +332,7 @@ export default function AsistenSessionDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
@@ -347,6 +365,7 @@ const styles = StyleSheet.create({
   recordMain: { flex: 1 },
   recordName: { fontSize: 14, fontWeight: '600', color: colors.ink },
   recordSub: { fontSize: 12, color: colors.muted },
+  recordBadgeRow: { flexDirection: 'row', marginTop: 4 },
   recordTime: { fontSize: 13, fontWeight: '600', color: colors.successInk },
   notFound: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, gap: 12 },
   notFoundText: { fontSize: 15, color: colors.muted },

@@ -7,6 +7,7 @@ import { PracticumClass, PracticumSession } from '../../types/attendance';
 import { normalizeClassName } from '../../utils/classNames';
 import { Laboratory } from '../../types/notification';
 import { requestLocation } from '../../services/location';
+import { StateView } from '../../components/shared/StateView';
 import { colors } from '../../theme/tokens';
 
 type TabKey = 'sessions' | 'classes' | 'participants' | 'laboratories';
@@ -68,6 +69,27 @@ function shiftTime(value: string, offsetMinutes: number): string {
 }
 
 export default function ManagePracticumScreen() {
+  const router = useRouter();
+  const { authUser } = useAuth();
+
+  if (!authUser || authUser.role !== 'aslab') {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StateView
+          kind="unauthorized"
+          title="Akses Khusus Aslab"
+          message="Asprak tidak memiliki akses untuk mengubah konfigurasi global laboratorium maupun distribusi praktikan dan asprak. Kelola operasional sesi dari dashboard Asprak."
+          actionLabel="Kembali ke Dashboard Asprak"
+          onAction={() => router.replace('/asprak')}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  return <ManagePracticumContent />;
+}
+
+function ManagePracticumContent() {
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
   const { authUser } = useAuth();

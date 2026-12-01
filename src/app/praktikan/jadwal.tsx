@@ -1,29 +1,346 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
+import { StateView } from '../../components/shared/StateView';
+import { StatusPill } from '../../components/shared/StatusPill';
 import { SessionStatus } from '../../types/attendance';
+import { pressedFeedback, radius } from '../../theme/tokens';
 
 type Filter = 'all' | SessionStatus;
-const filters: { key: Filter; label: string }[] = [{ key: 'all', label: 'Semua' }, { key: 'open', label: 'Dibuka' }, { key: 'upcoming', label: 'Belum Dibuka' }, { key: 'closed', label: 'Ditutup' }];
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'Semua' },
+  { key: 'open', label: 'Dibuka' },
+  { key: 'upcoming', label: 'Belum Dibuka' },
+  { key: 'closed', label: 'Ditutup' },
+];
 
 export default function PraktikanScheduleScreen() {
-  const router = useRouter(); const { authUser } = useAuth();
-  const { sessions, sessionsLoading, attendanceError, getAttendanceForStudent } = useAttendance();
+  const router = useRouter();
+  const { authUser } = useAuth();
+  const { colors } = useTheme();
+  const { sessions, sessionsLoading, attendanceError, getAttendanceForStudent } =
+    useAttendance();
   const [filter, setFilter] = useState<Filter>('all');
-  const attended = useMemo(() => new Set(authUser ? getAttendanceForStudent(authUser.uid).map((record) => record.sessionId) : []), [authUser, getAttendanceForStudent]);
-  const shown = useMemo(() => filter === 'all' ? sessions : sessions.filter((item) => item.status === filter), [filter, sessions]);
-  if (!authUser || authUser.role !== 'praktikan') return <SafeAreaView style={styles.safe}><State title="Akses praktikan diperlukan" detail="Masuk dengan akun praktikan untuk melihat jadwal Anda." action="Ke halaman login" onPress={() => router.replace('/auth/login')} /></SafeAreaView>;
-  return <SafeAreaView style={styles.safe}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-    <Text style={styles.title}>Jadwal Praktikum</Text><Text style={styles.subtitle}>Pantau jadwal dan status presensi Anda.</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{filters.map((item) => <Pressable key={item.key} onPress={() => setFilter(item.key)} style={[styles.filter, filter === item.key && styles.filterActive]}><Text style={[styles.filterText, filter === item.key && styles.filterTextActive]}>{item.label}</Text></Pressable>)}</ScrollView>
-    <Text style={styles.sectionTitle}>{filter === 'all' ? 'Semua sesi Anda' : `Sesi ${filters.find((item) => item.key === filter)?.label.toLowerCase()}`}</Text>
-    {sessionsLoading ? <State detail="Memuat jadwal praktikum..." /> : attendanceError ? <State title="Jadwal tidak dapat dimuat" detail={attendanceError} /> : shown.length === 0 ? <State title="Belum ada jadwal" detail="Anda belum terdaftar pada sesi untuk status ini." /> : shown.map((session) => <Pressable key={session.id} onPress={() => router.push(`/praktikan/${session.id}`)} style={styles.card}>
-      <Text style={styles.cardTitle}>{session.practicalName}</Text><Text style={styles.className}>Kelas {session.className}</Text><Text style={[styles.status, session.status === 'open' ? styles.open : session.status === 'closed' ? styles.closed : styles.upcoming]}>{session.status === 'open' ? 'DIBUKA' : session.status === 'closed' ? 'DITUTUP' : 'BELUM DIBUKA'}</Text><Text style={styles.line}>{session.date}</Text><Text style={styles.line}>{session.startTime}–{session.endTime} WIB{session.room ? ` · ${session.room}` : ''}</Text><Text style={styles.assistant}>Asisten: {session.assistantName ?? '-'}</Text><Text style={styles.attendance}>{attended.has(session.id) ? 'Sudah presensi' : session.status === 'open' ? 'Belum presensi' : 'Presensi belum tersedia.'}</Text>
-    </Pressable>)}</ScrollView><BottomNav router={router} /></SafeAreaView>;
+
+  const attended = useMemo(
+    () =>
+      new Set(
+        authUser
+          ? getAttendanceForStudent(authUser.uid).map((record) => record.sessionId)
+          : []
+      ),
+    [authUser, getAttendanceForStudent]
+  );
+
+  const shown = useMemo(
+    () =>
+      filter === 'all'
+        ? sessions
+        : sessions.filter((item) => item.status === filter),
+    [filter, sessions]
+  );
+
+  if (!authUser || authUser.role !== 'praktikan') {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
+        <View style={styles.guardWrap}>
+          <StateView
+            kind="unauthorized"
+            title="Akses praktikan diperlukan"
+            message="Masuk dengan akun praktikan untuk melihat jadwal Anda."
+            actionLabel="Ke halaman login"
+            onAction={() => router.replace('/auth/login')}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.container}>
+          <View>
+            <Text style={[styles.title, { color: colors.ink }]}>
+              Jadwal Praktikum
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.muted }]}>
+              Pantau jadwal dan status presensi Anda.
+            </Text>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filters}
+          >
+            {FILTERS.map((item) => {
+              const active = filter === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setFilter(item.key)}
+                  style={({ pressed }) => [
+                    styles.filter,
+                    {
+                      backgroundColor: active ? colors.yellow : colors.card,
+                      borderColor:
+                        active || pressed ? colors.yellow : colors.border,
+                    },
+                    pressed && pressedFeedback,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      { color: active ? colors.yellowInk : colors.ink },
+                      active && styles.filterTextActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <Text style={[styles.sectionTitle, { color: colors.muted }]}>
+            {filter === 'all'
+              ? 'Semua sesi Anda'
+              : `Sesi ${FILTERS.find((item) => item.key === filter)?.label.toLowerCase()}`}
+          </Text>
+
+          {sessionsLoading ? (
+            <StateView
+              kind="loading"
+              title="Memuat jadwal..."
+              message="Mengambil jadwal praktikum secara real-time."
+            />
+          ) : attendanceError ? (
+            <StateView
+              kind="error"
+              title="Jadwal tidak dapat dimuat"
+              message={attendanceError}
+            />
+          ) : shown.length === 0 ? (
+            <StateView
+              kind="empty"
+              title="Belum ada jadwal"
+              message="Anda belum terdaftar pada sesi untuk status ini."
+            />
+          ) : (
+            <View style={styles.list}>
+              {shown.map((session) => {
+                const isAttended = attended.has(session.id);
+                const pillTone =
+                  session.status === 'open'
+                    ? 'success'
+                    : session.status === 'closed'
+                      ? 'danger'
+                      : 'warning';
+                const pillLabel =
+                  session.status === 'open'
+                    ? 'DIBUKA'
+                    : session.status === 'closed'
+                      ? 'DITUTUP'
+                      : 'BELUM DIBUKA';
+
+                return (
+                  <Pressable
+                    key={session.id}
+                    onPress={() => router.push(`/praktikan/${session.id}`)}
+                    style={({ pressed }) => [
+                      styles.card,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: pressed ? colors.yellow : colors.border,
+                      },
+                      pressed && pressedFeedback,
+                    ]}
+                  >
+                    <View style={styles.cardTop}>
+                      <Text
+                        style={[
+                          styles.classBadge,
+                          {
+                            backgroundColor: colors.sage,
+                            color: colors.sageInk,
+                          },
+                        ]}
+                      >
+                        Kelas {session.className}
+                      </Text>
+                      <StatusPill label={pillLabel} tone={pillTone} />
+                    </View>
+
+                    <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                      {session.practicalName}
+                    </Text>
+
+                    <Text style={[styles.line, { color: colors.ink }]}>
+                      {session.date}
+                    </Text>
+                    <Text style={[styles.line, { color: colors.ink }]}>
+                      {session.startTime}–{session.endTime} WIB
+                      {session.room ? ` · ${session.room}` : ''}
+                    </Text>
+                    <Text style={[styles.assistant, { color: colors.muted }]}>
+                      Asprak: {session.assistantName ?? '-'}
+                    </Text>
+
+                    <View
+                      style={[
+                        styles.footer,
+                        { borderTopColor: colors.border },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.attendance,
+                          {
+                            color: isAttended
+                              ? colors.successInk
+                              : colors.muted,
+                          },
+                        ]}
+                      >
+                        {isAttended
+                          ? 'Sudah presensi'
+                          : session.status === 'open'
+                            ? 'Belum presensi'
+                            : session.status === 'closed'
+                              ? 'Masa presensi telah berakhir.'
+                              : 'Presensi belum tersedia.'}
+                      </Text>
+                      <Text style={[styles.detailLink, { color: colors.yellow }]}>
+                        Detail →
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
 }
-function State({ title, detail, action, onPress }: { title?: string; detail: string; action?: string; onPress?: () => void }) { return <View style={styles.state}>{title ? <Text style={styles.stateTitle}>{title}</Text> : <ActivityIndicator color="#232420" />}<Text style={styles.stateDetail}>{detail}</Text>{action && onPress ? <Pressable onPress={onPress} style={styles.retry}><Text style={styles.retryText}>{action}</Text></Pressable> : null}</View>; }
-function BottomNav({ router }: { router: ReturnType<typeof useRouter> }) { const items = [{ label: 'Beranda', icon: 'home-outline', path: '/praktikan' }, { label: 'Riwayat', icon: 'time-outline', path: '/praktikan/riwayat' }, { label: 'Peta', icon: 'map-outline', path: '/maps' }, { label: 'Izin', icon: 'document-text-outline', path: '/praktikan/izin' }] as const; return <View style={styles.nav}>{items.map((item) => <Pressable key={item.label} onPress={() => router.replace(item.path)} style={styles.navItem}><Ionicons name={item.icon} size={21} color="#232420"/><Text style={styles.navText}>{item.label}</Text></Pressable>)}</View>; }
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: '#F2F1ED' }, content: { padding: 24, paddingBottom: 106 }, title: { fontSize: 25, fontWeight: '500', color: '#232420' }, subtitle: { fontSize: 14, color: '#5E5F58', marginTop: 12, marginBottom: 18 }, filters: { gap: 8, paddingBottom: 18 }, filter: { backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 14, height: 44, justifyContent: 'center' }, filterActive: { backgroundColor: '#FFC332' }, filterText: { color: '#232420', fontSize: 12 }, filterTextActive: { fontWeight: '600' }, sectionTitle: { fontSize: 14, fontWeight: '600', color: '#5E5F58', marginBottom: 16 }, card: { backgroundColor: '#FFFFFF', borderRadius: 28, padding: 24, marginBottom: 16 }, cardTitle: { color: '#232420', fontSize: 18, fontWeight: '500' }, className: { color: '#5E5F58', fontSize: 13, marginTop: 12 }, status: { fontSize: 11, fontWeight: '700', marginTop: 12 }, open: { color: '#436D2B' }, closed: { color: '#A13B2B' }, upcoming: { color: '#875B18' }, line: { color: '#232420', fontSize: 14, marginTop: 10 }, assistant: { color: '#5E5F58', fontSize: 13, marginTop: 12 }, attendance: { color: '#5E5F58', fontSize: 13, fontWeight: '600', marginTop: 12 }, state: { minHeight: 200, justifyContent: 'center', alignItems: 'center', gap: 10, padding: 24, backgroundColor: '#FFFFFF', borderRadius: 28 }, stateTitle: { color: '#232420', fontSize: 17, fontWeight: '600' }, stateDetail: { color: '#5E5F58', fontSize: 13, textAlign: 'center', lineHeight: 19 }, retry: { backgroundColor: '#FFC332', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, marginTop: 4 }, retryText: { color: '#232420', fontWeight: '600' }, nav: { height: 84, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 20, flexDirection: 'row', backgroundColor: '#F2F1ED' }, navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 24 }, navText: { color: '#232420', fontSize: 10 } });
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  guardWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
+    alignItems: 'center',
+  },
+  container: {
+    width: '100%',
+    maxWidth: 640,
+    gap: 14,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  subtitle: {
+    fontSize: 13,
+    marginTop: 4,
+  },
+  filters: {
+    gap: 8,
+    paddingVertical: 4,
+  },
+  filter: {
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    height: 40,
+    justifyContent: 'center',
+  },
+  filterText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  filterTextActive: {
+    fontWeight: '700',
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  list: {
+    gap: 14,
+  },
+  card: {
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    padding: 20,
+    gap: 8,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  classBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  line: {
+    fontSize: 13,
+  },
+  assistant: {
+    fontSize: 12,
+  },
+  footer: {
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  attendance: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  detailLink: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.88,
+  },
+});

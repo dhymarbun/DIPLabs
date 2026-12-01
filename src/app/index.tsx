@@ -3,19 +3,20 @@ import {
   ActivityIndicator,
   Image,
   ImageBackground,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { normalizeRole } from '../services/sprint4/role';
-import { colors } from '../theme/tokens';
 
 export default function AuthGateScreen() {
   const router = useRouter();
   const { authUser, authLoading } = useAuth();
+  const { colors, isDark } = useTheme();
   const [showLanding, setShowLanding] = useState(true);
 
   useEffect(() => {
@@ -41,15 +42,27 @@ export default function AuthGateScreen() {
   }, [authUser, authLoading, router, showLanding]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={[styles.safeArea, { backgroundColor: colors.canvas }]}
+    >
       {showLanding ? (
         <ImageBackground
           source={require('../../assets/landing-campus.png')}
-          style={styles.landing}
+          style={[styles.landing, { backgroundColor: colors.canvas }]}
           imageStyle={styles.backgroundImage}
           resizeMode="cover"
         >
-          <View style={styles.overlay} />
+          <View
+            style={[
+              styles.overlay,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(13, 15, 20, 0.84)'
+                  : 'rgba(242, 241, 237, 0.78)',
+              },
+            ]}
+          />
           <View style={styles.content}>
             <Image
               source={require('../../assets/diplabs-logo.png')}
@@ -62,7 +75,9 @@ export default function AuthGateScreen() {
       ) : (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.yellow} />
-          <Text style={styles.text}>Menyiapkan sesi Anda…</Text>
+          <Text style={[styles.text, { color: colors.muted }]}>
+            Menyiapkan sesi Anda…
+          </Text>
         </View>
       )}
     </SafeAreaView>
@@ -72,19 +87,16 @@ export default function AuthGateScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.canvas,
   },
   landing: {
     flex: 1,
     overflow: 'hidden',
-    backgroundColor: colors.canvas,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
   },
   backgroundImage: { opacity: 0.22 },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 255, 255, 0.73)',
   },
   content: {
     flex: 1,
@@ -102,6 +114,5 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 14,
-    color: '#64748B',
   },
 });

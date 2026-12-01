@@ -1,5 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '../../context/ThemeContext';
+import { radius } from '../../theme/tokens';
 
 type ConfirmActionModalProps = {
   visible: boolean;
@@ -20,6 +22,8 @@ export function ConfirmActionModal({
   onCancel,
   onConfirm,
 }: ConfirmActionModalProps) {
+  const { colors } = useTheme();
+
   return (
     <Modal
       visible={visible}
@@ -28,33 +32,57 @@ export function ConfirmActionModal({
       onRequestClose={onCancel}
     >
       <View style={styles.backdrop}>
-        <View style={styles.dialog}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.description}>{description}</Text>
+        <View
+          style={[
+            styles.dialog,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[styles.title, { color: colors.ink }]}>{title}</Text>
+          <Text style={[styles.description, { color: colors.muted }]}>
+            {description}
+          </Text>
 
           <View style={styles.actions}>
             <Pressable
               onPress={onCancel}
               style={({ pressed }) => [
                 styles.button,
-                styles.cancelButton,
+                {
+                  backgroundColor: colors.cardAlt,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={styles.cancelButtonText}>Batal</Text>
+              <Text style={[styles.cancelButtonText, { color: colors.ink }]}>
+                Batal
+              </Text>
             </Pressable>
 
             <Pressable
               onPress={onConfirm}
               style={({ pressed }) => [
                 styles.button,
-                confirmTone === 'danger'
-                  ? styles.dangerButton
-                  : styles.primaryButton,
+                {
+                  backgroundColor:
+                    confirmTone === 'danger' ? colors.danger : colors.yellow,
+                },
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={styles.confirmButtonText}>{confirmLabel}</Text>
+              <Text
+                style={[
+                  styles.confirmButtonText,
+                  {
+                    color:
+                      confirmTone === 'danger' ? '#FFFFFF' : colors.yellowInk,
+                  },
+                ]}
+              >
+                {confirmLabel}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -66,7 +94,7 @@ export function ConfirmActionModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.68)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -74,21 +102,17 @@ const styles = StyleSheet.create({
   dialog: {
     width: '100%',
     maxWidth: 400,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: radius.xl,
+    padding: 22,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A',
     marginBottom: 8,
   },
   description: {
     fontSize: 14,
-    color: '#475569',
     lineHeight: 20,
     marginBottom: 20,
   },
@@ -98,34 +122,21 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   button: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: radius.pill,
     minWidth: 100,
     alignItems: 'center',
   },
   buttonPressed: {
     opacity: 0.85,
   },
-  cancelButton: {
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-  },
-  primaryButton: {
-    backgroundColor: '#16A34A',
-  },
-  dangerButton: {
-    backgroundColor: '#DC2626',
-  },
   cancelButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
   },
   confirmButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
 });
