@@ -206,7 +206,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
-  card: { backgroundColor: colors.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.card },
+  card: { backgroundColor: colors.card, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.card },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   classTag: { fontSize: 12, fontWeight: '700', color: colors.ink, backgroundColor: colors.sage, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   title: { fontSize: 22, fontWeight: '600', color: colors.ink, marginBottom: 4 },

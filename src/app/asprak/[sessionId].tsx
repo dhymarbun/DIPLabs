@@ -340,7 +340,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   noticeBoxError: { backgroundColor: colors.rose, borderColor: colors.rose },
   noticeText: { fontSize: 13, color: colors.ink, fontWeight: '600' },
   noticeTextError: { color: colors.ink },
-  card: { backgroundColor: colors.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.card },
+  card: { backgroundColor: colors.card, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.card },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   classBadge: { backgroundColor: colors.sage, color: colors.ink, fontSize: 12, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   title: { fontSize: 22, fontWeight: '600', color: colors.ink, marginBottom: 14 },

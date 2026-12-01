@@ -329,7 +329,7 @@ export default function AsistenScheduleScreen() {
               ) : null}
             </View>
           ) : (
-            <View style={{ gap: 3 }}>
+            <View style={{ gap: 1 }}>
               {filteredSessions.map((session, index) => {
                 const records = getAttendanceForSession(session.id);
                 return (
@@ -414,7 +414,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   tileTitle: { fontSize: 14, fontWeight: '700' },
   tileSub: { fontSize: 12, fontWeight: '500' },
   quickNavRow: { flexDirection: 'row', gap: 10 },
-  quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border },
+  quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.border },
   quickNavHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   quickNavTitle: { fontSize: 14, fontWeight: '700', color: colors.yellowSoftInk },
   quickNavSub: { fontSize: 12, color: colors.muted, marginTop: 4 },
@@ -442,7 +442,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   filterChipText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  emptyState: { backgroundColor: colors.card, borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  emptyState: { backgroundColor: colors.card, borderRadius: 22, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptySubtitle: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   pageTitle: { color: colors.ink, fontSize: 24, lineHeight: 30, fontWeight: '700' },

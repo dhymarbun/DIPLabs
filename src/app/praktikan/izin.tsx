@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   secondaryButtonText: { fontSize: 12, fontWeight: '700' },
-  list: { gap: 3 },
+  list: { gap: 1 },
   card: {
     borderRadius: radius.xl,
     borderWidth: 1,

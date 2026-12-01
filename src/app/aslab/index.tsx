@@ -515,7 +515,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   refreshLink: { fontSize: 12, fontWeight: '700', color: colors.yellow },
-  labList: { gap: 3 },
+  labList: { gap: 1 },
   labCard: {
     backgroundColor: colors.card,
     borderRadius: radius.xl,

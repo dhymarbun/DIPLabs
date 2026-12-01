@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   sessionList: {
-    gap: 3,
+    gap: 1,
   },
   sessionCard: {
     borderRadius: radius.xl,
