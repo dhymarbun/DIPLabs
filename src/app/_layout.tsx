@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AttendanceProvider } from '../context/AttendanceContext';
@@ -15,6 +16,7 @@ import {
   getTabSlideAnimation,
   setTabSlideAnimation,
 } from '../components/shared/AppBottomNav';
+import { SeamlessHeader } from '../components/shared/SeamlessHeader';
 import { normalizeRole } from '../services/sprint4/role';
 
 const PROTECTED_AREAS = ['asisten', 'praktikan', 'asprak', 'aslab', 'maps'];
@@ -60,7 +62,13 @@ function RouteGuard() {
 
 function ThemedAppShell() {
   const { isDark, colors } = useTheme();
+  const { authUser } = useAuth();
+  const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.navBg).catch(() => undefined);
+  }, [colors.navBg]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -69,25 +77,42 @@ function ThemedAppShell() {
     return () => clearTimeout(timer);
   }, [pathname]);
 
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) {
+        return false;
+      }
+      if (!authUser) {
+        return false;
+      }
+      const home = homeForRole(normalizeRole(authUser.role));
+      if (pathname !== home && pathname !== `${home}/`) {
+        setTabSlideAnimation('slide_from_left');
+        router.replace(home);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [authUser, pathname, router]);
+
   return (
     <View style={[styles.root, { backgroundColor: colors.canvas }]}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor="transparent" translucent />
       <View style={styles.stackWrap}>
         <Stack
           screenOptions={() => ({
             animation: getTabSlideAnimation(),
             animationTypeForReplace: 'push',
             animationDuration: 240,
-            headerStyle: {
-              backgroundColor: colors.surface,
-            },
-            headerTintColor: colors.ink,
-            headerTitleStyle: {
-              fontWeight: '700',
-              fontSize: 16,
-              color: colors.ink,
-            },
-            headerShadowVisible: false,
+            header: ({ options, navigation, back }) => (
+              <SeamlessHeader
+                title={typeof options.title === 'string' ? options.title : ''}
+                canGoBack={Boolean(back) && navigation.canGoBack()}
+                onBack={() => navigation.goBack()}
+              />
+            ),
             contentStyle: {
               backgroundColor: colors.canvas,
             },
@@ -99,21 +124,21 @@ function ThemedAppShell() {
           <Stack.Screen name="asprak/index" options={{ title: 'Beranda Asprak', headerShown: false }} />
           <Stack.Screen name="asprak/[sessionId]" options={{ title: 'Detail Sesi' }} />
           <Stack.Screen name="asprak/rekap/[sessionId]" options={{ title: 'Rekap Presensi' }} />
-          <Stack.Screen name="asprak/praktikum" options={{ title: 'Kelola Data Praktikum' }} />
-          <Stack.Screen name="asprak/izin" options={{ title: 'Daftar Izin Praktikan' }} />
+          <Stack.Screen name="asprak/praktikum" options={{ title: 'Kelola Praktikum', headerShown: false }} />
+          <Stack.Screen name="asprak/izin" options={{ title: 'Daftar Izin', headerShown: false }} />
           <Stack.Screen name="aslab/index" options={{ title: 'Beranda Aslab', headerShown: false }} />
-          <Stack.Screen name="aslab/dashboard" options={{ title: 'Dashboard Aslab' }} />
-          <Stack.Screen name="aslab/laboratorium" options={{ title: 'Kelola Laboratorium' }} />
+          <Stack.Screen name="aslab/dashboard" options={{ title: 'Dashboard Aslab', headerShown: false }} />
+          <Stack.Screen name="aslab/laboratorium" options={{ title: 'Kelola Laboratorium', headerShown: false }} />
           <Stack.Screen name="praktikan/index" options={{ headerShown: false }} />
-          <Stack.Screen name="praktikan/jadwal" options={{ title: 'Jadwal Praktikum' }} />
+          <Stack.Screen name="praktikan/jadwal" options={{ title: 'Jadwal Praktikum', headerShown: false }} />
           <Stack.Screen name="praktikan/[sessionId]" options={{ title: 'Detail Sesi' }} />
           <Stack.Screen name="praktikan/presensi/[sessionId]" options={{ title: 'Presensi Lokasi' }} />
           <Stack.Screen name="praktikan/riwayat" options={{ title: 'Riwayat Presensi' }} />
-          <Stack.Screen name="praktikan/izin" options={{ title: 'Pengajuan Izin' }} />
-          <Stack.Screen name="praktikan/tagihan" options={{ title: 'Tagihan Denda' }} />
+          <Stack.Screen name="praktikan/izin" options={{ title: 'Pengajuan Izin', headerShown: false }} />
+          <Stack.Screen name="praktikan/tagihan" options={{ title: 'Tagihan Denda', headerShown: false }} />
           <Stack.Screen name="praktikan/pembayaran/[invoiceId]" options={{ title: 'Pembayaran Denda' }} />
           <Stack.Screen name="praktikan/pembayaran-riwayat" options={{ title: 'Riwayat Pembayaran' }} />
-          <Stack.Screen name="maps/index" options={{ title: 'Peta Laboratorium' }} />
+          <Stack.Screen name="maps/index" options={{ title: 'Peta Laboratorium', headerShown: false }} />
         </Stack>
       </View>
       <AppBottomNav />

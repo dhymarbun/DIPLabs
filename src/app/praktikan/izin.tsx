@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
@@ -41,7 +41,7 @@ export default function PraktikanPermissionHistoryScreen() {
 
   if (!authUser || authUser.role !== 'praktikan') {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+      <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
         <View style={styles.guardWrap}>
           <StateView
             kind="unauthorized"
@@ -56,7 +56,7 @@ export default function PraktikanPermissionHistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -66,9 +66,6 @@ export default function PraktikanPermissionHistoryScreen() {
             <View style={styles.flexOne}>
               <Text style={[styles.title, { color: colors.ink }]}>
                 Riwayat Pengajuan Izin
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.muted }]}>
-                Pantau keputusan asprak secara real-time.
               </Text>
             </View>
             <Pressable

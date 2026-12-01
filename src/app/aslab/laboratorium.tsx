@@ -1,15 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Modal,
+  Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
@@ -17,17 +19,24 @@ import { useLaboratoryManagement } from '../../context/LaboratoryManagementConte
 import { isAslab } from '../../services/sprint4/role';
 import { requestLocation } from '../../services/location';
 import { BulkImportModal } from '../../components/aslab/BulkImportModal';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
 import { useTheme } from '../../context/ThemeContext';
 import type { BulkImportType, Laboratory, LaboratoryAssignment } from '../../types/sprint4';
-import { formatRupiah, radius, ThemeColors } from '../../theme/tokens';
+import {
+  formatRupiah,
+  pressedFeedback,
+  radius,
+  ThemeColors,
+  triggerErrorVibrate,
+} from '../../theme/tokens';
 
 type TabKey = 'labs' | 'praktikan' | 'asprak';
 
 export default function AslabLaboratoryManagementScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, setBottomNavHidden } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { authUser } = useAuth();
   const { students } = useAttendance();
@@ -50,8 +59,29 @@ export default function AslabLaboratoryManagementScreen() {
   const [busy, setBusy] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  // Lab CRUD modal
+  useEffect(() => {
+    if (feedback?.isError) {
+      triggerErrorVibrate();
+    }
+  }, [feedback]);
+
+  // Lab CRUD focused full-screen form
   const [labModalVisible, setLabModalVisible] = useState<boolean>(false);
+
+  useEffect(() => {
+    setBottomNavHidden(labModalVisible);
+    return () => setBottomNavHidden(false);
+  }, [labModalVisible, setBottomNavHidden]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !labModalVisible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setLabModalVisible(false);
+      setFeedback(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [labModalVisible]);
   const [editingLabId, setEditingLabId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [courseId, setCourseId] = useState('');
@@ -75,6 +105,7 @@ export default function AslabLaboratoryManagementScreen() {
 
   // Bulk import modal
   const [bulkModalType, setBulkModalType] = useState<BulkImportType | null>(null);
+  const [pendingDeleteLabId, setPendingDeleteLabId] = useState<string | null>(null);
 
   const activeLabId = selectedLabId || laboratories[0]?.id || '';
   const activeLab = laboratories.find((l) => l.id === activeLabId);
@@ -244,7 +275,7 @@ export default function AslabLaboratoryManagementScreen() {
 
   if (!authUser || !isAslab(authUser.role)) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.centered}>
           <StateView
             kind="unauthorized"
@@ -259,13 +290,193 @@ export default function AslabLaboratoryManagementScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
+          {labModalVisible ? (
+            <>
+              <View style={styles.formHeaderRow}>
+                <Pressable
+                  onPress={() => {
+                    setLabModalVisible(false);
+                    setFeedback(null);
+                  }}
+                  style={({ pressed }) => [
+                    styles.formBackBtn,
+                    pressed && pressedFeedback,
+                  ]}
+                  accessibilityLabel="Kembali"
+                >
+                  <Text style={styles.formBackChevron}>‹</Text>
+                </Pressable>
+                <Text style={styles.formPageTitle}>
+                  {editingLabId ? 'Ubah Laboratorium' : 'Tambah Laboratorium'}
+                </Text>
+              </View>
+
+              {feedback ? (
+                <View style={[styles.feedbackBox, feedback.isError && styles.feedbackError]}>
+                  <Text style={[styles.feedbackText, feedback.isError && styles.feedbackErrorText]}>
+                    {feedback.text}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={styles.card}>
+                <Text style={styles.label}>Nama Laboratorium *</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Laboratorium Dasar 2"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+                <Text style={styles.label}>ID Mata Kuliah *</Text>
+                <TextInput
+                  value={courseId}
+                  onChangeText={setCourseId}
+                  placeholder="IF-201"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+                <Text style={styles.label}>Nama Mata Kuliah *</Text>
+                <TextInput
+                  value={courseName}
+                  onChangeText={setCourseName}
+                  placeholder="Praktikum Algoritma"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+                <Text style={styles.label}>Ruangan</Text>
+                <TextInput
+                  value={room}
+                  onChangeText={setRoom}
+                  placeholder="Lab Dasar 2"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+                <Text style={styles.label}>Lokasi / Gedung</Text>
+                <TextInput
+                  value={location}
+                  onChangeText={setLocation}
+                  placeholder="Gedung A Lantai 2"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+
+                <Pressable
+                  disabled={locating}
+                  onPress={handleUseCurrentGps}
+                  style={({ pressed }) => [
+                    styles.secondaryBtn,
+                    { marginBottom: 10 },
+                    pressed && pressedFeedback,
+                  ]}
+                >
+                  {locating ? (
+                    <ActivityIndicator size="small" color={colors.ink} />
+                  ) : (
+                    <Text style={styles.secondaryText}>📍 Gunakan Lokasi HP Saat Ini</Text>
+                  )}
+                </Pressable>
+
+                <View style={styles.actionRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Latitude *</Text>
+                    <TextInput
+                      value={latitude}
+                      onChangeText={setLatitude}
+                      keyboardType="numbers-and-punctuation"
+                      placeholder="-6.9731"
+                      placeholderTextColor={colors.muted}
+                      style={styles.input}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Longitude *</Text>
+                    <TextInput
+                      value={longitude}
+                      onChangeText={setLongitude}
+                      keyboardType="numbers-and-punctuation"
+                      placeholder="107.6302"
+                      placeholderTextColor={colors.muted}
+                      style={styles.input}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.actionRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Radius (m) *</Text>
+                    <TextInput
+                      value={radiusMeters}
+                      onChangeText={setRadiusMeters}
+                      keyboardType="numeric"
+                      placeholder="50"
+                      placeholderTextColor={colors.muted}
+                      style={styles.input}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>Grace Period (mnt) *</Text>
+                    <TextInput
+                      value={lateGraceMinutes}
+                      onChangeText={setLateGraceMinutes}
+                      keyboardType="numeric"
+                      placeholder="15"
+                      placeholderTextColor={colors.muted}
+                      style={styles.input}
+                    />
+                  </View>
+                </View>
+
+                <Text style={styles.label}>Nominal Denda Keterlambatan (IDR) *</Text>
+                <TextInput
+                  value={lateFeeAmount}
+                  onChangeText={setLateFeeAmount}
+                  keyboardType="numeric"
+                  placeholder="25000"
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+
+                <View style={styles.actionRow}>
+                  <Pressable
+                    onPress={() => {
+                      setLabModalVisible(false);
+                      setFeedback(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      pressed && pressedFeedback,
+                    ]}
+                  >
+                    <Text style={styles.secondaryText}>Batal</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={busy}
+                    onPress={handleSaveLab}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      pressed && pressedFeedback,
+                    ]}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color={colors.yellowInk} />
+                    ) : (
+                      <Text style={styles.primaryText}>Simpan</Text>
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+          <Text style={styles.pageTitle}>Kelola Laboratorium</Text>
           <View style={styles.tabsRow}>
             {(
               [
@@ -282,7 +493,11 @@ export default function AslabLaboratoryManagementScreen() {
                     setActiveTab(tab.key);
                     setFeedback(null);
                   }}
-                  style={[styles.tabBtn, active && styles.tabBtnActive]}
+                  style={({ pressed }) => [
+                    styles.tabBtn,
+                    active && styles.tabBtnActive,
+                    pressed && pressedFeedback,
+                  ]}
                 >
                   <Text style={[styles.tabText, active && styles.tabTextActive]}>
                     {tab.label}
@@ -315,14 +530,22 @@ export default function AslabLaboratoryManagementScreen() {
           {activeTab === 'labs' ? (
             <>
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>Kelola Laboratorium & Kebijakan Denda</Text>
                 <View style={styles.actionRow}>
-                  <Pressable onPress={() => openLabForm()} style={styles.primaryBtn}>
+                  <Pressable
+                    onPress={() => openLabForm()}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      pressed && pressedFeedback,
+                    ]}
+                  >
                     <Text style={styles.primaryText}>+ Tambah Lab</Text>
                   </Pressable>
                   <Pressable
                     onPress={() => setBulkModalType('laboratory')}
-                    style={styles.secondaryBtn}
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      pressed && pressedFeedback,
+                    ]}
                   >
                     <Text style={styles.secondaryText}>Bulk Insert Lab</Text>
                   </Pressable>
@@ -358,13 +581,22 @@ export default function AslabLaboratoryManagementScreen() {
                       {formatRupiah(lab.lateFeeAmount)}
                     </Text>
                     <View style={styles.actionRow}>
-                      <Pressable onPress={() => openLabForm(lab)} style={styles.editBadge}>
+                      <Pressable
+                        onPress={() => openLabForm(lab)}
+                        style={({ pressed }) => [
+                          styles.editBadge,
+                          pressed && pressedFeedback,
+                        ]}
+                      >
                         <Text style={styles.badgeText}>Ubah</Text>
                       </Pressable>
                       <Pressable
                         disabled={busy}
-                        onPress={() => handleDeleteLab(lab.id)}
-                        style={styles.deleteBadge}
+                        onPress={() => setPendingDeleteLabId(lab.id)}
+                        style={({ pressed }) => [
+                          styles.deleteBadge,
+                          pressed && pressedFeedback,
+                        ]}
                       >
                         <Text style={styles.deleteBadgeText}>Hapus</Text>
                       </Pressable>
@@ -396,7 +628,11 @@ export default function AslabLaboratoryManagementScreen() {
                       <Pressable
                         key={lab.id}
                         onPress={() => setSelectedLabId(lab.id)}
-                        style={[styles.chip, selected && styles.chipActive]}
+                        style={({ pressed }) => [
+                          styles.chip,
+                          selected && styles.chipActive,
+                          pressed && pressedFeedback,
+                        ]}
                       >
                         <Text style={[styles.chipText, selected && styles.chipTextActive]}>
                           {lab.name}
@@ -421,7 +657,10 @@ export default function AslabLaboratoryManagementScreen() {
                             setAssignUserId(std.id);
                             setAssignUserName(std.name);
                           }}
-                          style={styles.chip}
+                          style={({ pressed }) => [
+                            styles.chip,
+                            pressed && pressedFeedback,
+                          ]}
                         >
                           <Text style={styles.chipText}>
                             {std.name} ({std.nim ?? std.id.slice(0, 6)})
@@ -455,7 +694,11 @@ export default function AslabLaboratoryManagementScreen() {
                   <Pressable
                     disabled={busy || !activeLabId}
                     onPress={() => handleSingleAssign(activeTab)}
-                    style={[styles.primaryBtn, (!activeLabId || busy) && styles.disabled]}
+                    style={({ pressed }) => [
+                      styles.primaryBtn,
+                      (!activeLabId || busy) && styles.disabled,
+                      pressed && pressedFeedback,
+                    ]}
                   >
                     <Text style={styles.primaryText}>
                       + Assign {activeTab === 'praktikan' ? 'Praktikan' : 'Asprak'}
@@ -464,7 +707,11 @@ export default function AslabLaboratoryManagementScreen() {
                   <Pressable
                     disabled={!activeLabId}
                     onPress={() => setBulkModalType(activeTab)}
-                    style={[styles.secondaryBtn, !activeLabId && styles.disabled]}
+                    style={({ pressed }) => [
+                      styles.secondaryBtn,
+                      !activeLabId && styles.disabled,
+                      pressed && pressedFeedback,
+                    ]}
                   >
                     <Text style={styles.secondaryText}>
                       Bulk Insert {activeTab === 'praktikan' ? 'Praktikan' : 'Asprak'}
@@ -496,9 +743,10 @@ export default function AslabLaboratoryManagementScreen() {
                       <Pressable
                         disabled={laboratories.length < 2 || busy}
                         onPress={() => setMovingAssignment(item)}
-                        style={[
+                        style={({ pressed }) => [
                           styles.editBadge,
                           (laboratories.length < 2 || busy) && styles.disabled,
+                          pressed && pressedFeedback,
                         ]}
                       >
                         <Text style={styles.badgeText}>Pindah Lab</Text>
@@ -529,86 +777,10 @@ export default function AslabLaboratoryManagementScreen() {
               ))}
             </View>
           ) : null}
+            </>
+          )}
         </View>
       </ScrollView>
-
-      {/* Lab CRUD Modal */}
-      <Modal
-        visible={labModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLabModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.cardTitle}>
-              {editingLabId ? 'Ubah Laboratorium' : 'Tambah Laboratorium'}
-            </Text>
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Text style={styles.label}>Nama Laboratorium *</Text>
-              <TextInput value={name} onChangeText={setName} placeholder="Laboratorium Dasar 2" style={styles.input} />
-              <Text style={styles.label}>ID Mata Kuliah *</Text>
-              <TextInput value={courseId} onChangeText={setCourseId} placeholder="IF-201" style={styles.input} />
-              <Text style={styles.label}>Nama Mata Kuliah *</Text>
-              <TextInput value={courseName} onChangeText={setCourseName} placeholder="Praktikum Algoritma" style={styles.input} />
-              <Text style={styles.label}>Ruangan</Text>
-              <TextInput value={room} onChangeText={setRoom} placeholder="Lab Dasar 2" style={styles.input} />
-              <Text style={styles.label}>Lokasi / Gedung</Text>
-              <TextInput value={location} onChangeText={setLocation} placeholder="Gedung A Lantai 2" style={styles.input} />
-
-              <Pressable
-                disabled={locating}
-                onPress={handleUseCurrentGps}
-                style={[styles.secondaryBtn, { marginBottom: 10 }]}
-              >
-                {locating ? (
-                  <ActivityIndicator size="small" color={colors.ink} />
-                ) : (
-                  <Text style={styles.secondaryText}>📍 Gunakan Lokasi HP Saat Ini</Text>
-                )}
-              </Pressable>
-
-              <View style={styles.actionRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Latitude *</Text>
-                  <TextInput value={latitude} onChangeText={setLatitude} keyboardType="numbers-and-punctuation" placeholder="-6.9731" style={styles.input} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Longitude *</Text>
-                  <TextInput value={longitude} onChangeText={setLongitude} keyboardType="numbers-and-punctuation" placeholder="107.6302" style={styles.input} />
-                </View>
-              </View>
-
-              <View style={styles.actionRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Radius (m) *</Text>
-                  <TextInput value={radiusMeters} onChangeText={setRadiusMeters} keyboardType="numeric" placeholder="50" style={styles.input} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Grace Period (mnt) *</Text>
-                  <TextInput value={lateGraceMinutes} onChangeText={setLateGraceMinutes} keyboardType="numeric" placeholder="15" style={styles.input} />
-                </View>
-              </View>
-
-              <Text style={styles.label}>Nominal Denda Keterlambatan (IDR) *</Text>
-              <TextInput value={lateFeeAmount} onChangeText={setLateFeeAmount} keyboardType="numeric" placeholder="25000" style={styles.input} />
-
-              <View style={styles.actionRow}>
-                <Pressable onPress={() => setLabModalVisible(false)} style={styles.secondaryBtn}>
-                  <Text style={styles.secondaryText}>Batal</Text>
-                </Pressable>
-                <Pressable disabled={busy} onPress={handleSaveLab} style={styles.primaryBtn}>
-                  {busy ? (
-                    <ActivityIndicator size="small" color={colors.ink} />
-                  ) : (
-                    <Text style={styles.primaryText}>Simpan</Text>
-                  )}
-                </Pressable>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       {/* Move Assignment Modal */}
       <Modal
@@ -630,14 +802,23 @@ export default function AslabLaboratoryManagementScreen() {
                   <Pressable
                     key={lab.id}
                     onPress={() => handleMove(lab.id)}
-                    style={styles.moveOption}
+                    style={({ pressed }) => [
+                      styles.moveOption,
+                      pressed && pressedFeedback,
+                    ]}
                   >
                     <Text style={styles.itemTitle}>{lab.name}</Text>
                     <Text style={styles.itemSub}>{lab.courseName}</Text>
                   </Pressable>
                 ))}
             </ScrollView>
-            <Pressable onPress={() => setMovingAssignment(null)} style={styles.secondaryBtn}>
+            <Pressable
+              onPress={() => setMovingAssignment(null)}
+              style={({ pressed }) => [
+                styles.secondaryBtn,
+                pressed && pressedFeedback,
+              ]}
+            >
               <Text style={styles.secondaryText}>Batal</Text>
             </Pressable>
           </View>
@@ -659,6 +840,21 @@ export default function AslabLaboratoryManagementScreen() {
           }}
         />
       ) : null}
+
+      <ConfirmActionModal
+        visible={pendingDeleteLabId !== null}
+        title="Hapus Laboratorium Ini?"
+        description="Lokasi laboratorium tidak lagi tersedia untuk sesi terkait."
+        confirmLabel="Hapus"
+        confirmTone="danger"
+        onCancel={() => setPendingDeleteLabId(null)}
+        onConfirm={() => {
+          if (!pendingDeleteLabId) return;
+          const id = pendingDeleteLabId;
+          setPendingDeleteLabId(null);
+          void handleDeleteLab(id);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -668,6 +864,26 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   centered: { flex: 1, justifyContent: 'center', padding: 24 },
   scrollContent: { padding: 20, paddingBottom: 40, alignItems: 'center' },
   container: { width: '100%', maxWidth: 680, gap: 14 },
+  formHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  formBackBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formBackChevron: {
+    fontSize: 26,
+    lineHeight: 28,
+    color: colors.ink,
+    marginTop: -2,
+    marginLeft: -2,
+  },
+  formPageTitle: { fontSize: 22, fontWeight: '700', color: colors.ink, flex: 1 },
+  pageTitle: { fontSize: 24, fontWeight: '700', color: colors.ink },
   tabsRow: {
     flexDirection: 'row',
     backgroundColor: colors.sage,
@@ -701,7 +917,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
   },
-  primaryText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  primaryText: { fontSize: 13, fontWeight: '700', color: colors.yellowInk },
   secondaryBtn: {
     flex: 1,
     backgroundColor: colors.sage,

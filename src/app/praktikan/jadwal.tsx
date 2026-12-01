@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
@@ -28,7 +28,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 export default function PraktikanScheduleScreen() {
   const router = useRouter();
   const { authUser } = useAuth();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { sessions, sessionsLoading, attendanceError, getAttendanceForStudent } =
     useAttendance();
   const [filter, setFilter] = useState<Filter>('all');
@@ -53,7 +53,7 @@ export default function PraktikanScheduleScreen() {
 
   if (!authUser || authUser.role !== 'praktikan') {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
+      <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.canvas }]}>
         <View style={styles.guardWrap}>
           <StateView
             kind="unauthorized"
@@ -68,25 +68,24 @@ export default function PraktikanScheduleScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          <View>
-            <Text style={[styles.title, { color: colors.ink }]}>
-              Jadwal Praktikum
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.muted }]}>
-              Pantau jadwal dan status presensi Anda.
-            </Text>
-          </View>
+          <Text style={[styles.title, { color: colors.ink }]}>
+            Jadwal Praktikum
+          </Text>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filters}
+          <View
+            style={[
+              styles.filterTrack,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
           >
             {FILTERS.map((item) => {
               const active = filter === item.key;
@@ -95,19 +94,26 @@ export default function PraktikanScheduleScreen() {
                   key={item.key}
                   onPress={() => setFilter(item.key)}
                   style={({ pressed }) => [
-                    styles.filter,
-                    {
-                      backgroundColor: active ? colors.yellow : colors.card,
-                      borderColor:
-                        active || pressed ? colors.yellow : colors.border,
+                    styles.filterSegment,
+                    active && {
+                      backgroundColor: isDark
+                        ? colors.yellowSoft
+                        : colors.yellow,
                     },
                     pressed && pressedFeedback,
                   ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
                       styles.filterText,
-                      { color: active ? colors.yellowInk : colors.ink },
+                      {
+                        color: active
+                          ? isDark
+                            ? colors.yellowSoftInk
+                            : colors.yellowInk
+                          : colors.muted,
+                      },
                       active && styles.filterTextActive,
                     ]}
                   >
@@ -116,7 +122,7 @@ export default function PraktikanScheduleScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
 
           <Text style={[styles.sectionTitle, { color: colors.muted }]}>
             {filter === 'all'
@@ -269,20 +275,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 4,
   },
-  filters: {
-    gap: 8,
-    paddingVertical: 4,
-  },
-  filter: {
+  filterTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: radius.pill,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    height: 40,
+    padding: 4,
+    gap: 2,
+  },
+  filterSegment: {
+    flexGrow: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   filterText: {
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   filterTextActive: {
     fontWeight: '700',

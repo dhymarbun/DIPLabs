@@ -8,7 +8,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAttendance } from '../../context/AttendanceContext';
+import { usePermissions } from '../../context/PermissionContext';
 import { useTheme } from '../../context/ThemeContext';
+import { AttendanceRecord } from '../../types/attendance';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
 import { radius } from '../../theme/tokens';
@@ -47,16 +49,35 @@ function formatIndonesianDateShort(isoDate: string): string {
 export default function PraktikanHistoryScreen() {
   const router = useRouter();
   const { currentUser, sessions, getAttendanceForStudent } = useAttendance();
+  const { myPermissions } = usePermissions();
   const { colors } = useTheme();
 
   const isPraktikan = currentUser?.role === 'praktikan';
 
   const myRecords = useMemo(() => {
     if (!isPraktikan || !currentUser) return [];
-    return [...getAttendanceForStudent(currentUser.id)].sort((a, b) =>
+    const baseRecords = [...getAttendanceForStudent(currentUser.id)];
+    const existingSessionIds = new Set(baseRecords.map((r) => r.sessionId));
+
+    const approvedFallbacks: AttendanceRecord[] = [];
+    for (const p of myPermissions) {
+      if (p.status !== 'approved' || existingSessionIds.has(p.sessionId)) {
+        continue;
+      }
+      existingSessionIds.add(p.sessionId);
+      approvedFallbacks.push({
+        sessionId: p.sessionId,
+        studentId: p.studentId,
+        studentName: p.studentName,
+        checkedInAt: p.reviewedAt ?? p.createdAt,
+        status: 'excused',
+      });
+    }
+
+    return [...baseRecords, ...approvedFallbacks].sort((a, b) =>
       b.checkedInAt.localeCompare(a.checkedInAt)
     );
-  }, [isPraktikan, currentUser, getAttendanceForStudent]);
+  }, [isPraktikan, currentUser, getAttendanceForStudent, myPermissions]);
 
   if (!isPraktikan || !currentUser) {
     return (
@@ -133,7 +154,7 @@ export default function PraktikanHistoryScreen() {
                       </Text>
                       <View style={styles.badgeWrap}>
                         {isExcused ? (
-                          <StatusPill label="Izin (Bebas Denda)" tone="lavender" />
+                          <StatusPill label="Izin" tone="lavender" />
                         ) : isLate ? (
                           <StatusPill
                             label={`Terlambat ${record.lateMinutes ?? 0}m`}

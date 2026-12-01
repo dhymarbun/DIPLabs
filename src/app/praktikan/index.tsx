@@ -13,10 +13,12 @@ import { useNavigation, useRouter } from 'expo-router';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useAuth } from '../../context/AuthContext';
 import { useBilling } from '../../context/BillingContext';
+import { usePermissions } from '../../context/PermissionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
 import { StatusBadge } from '../../components/asprak/StatusBadge';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
 import { formatRupiah, pressedFeedback, radius } from '../../theme/tokens';
 
@@ -40,8 +42,10 @@ export default function PraktikanHomeScreen() {
   } = useAttendance();
   const { logout } = useAuth();
   const { myInvoices } = useBilling();
+  const { myPermissions } = usePermissions();
   const { colors } = useTheme();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   useEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -49,32 +53,23 @@ export default function PraktikanHomeScreen() {
 
   const isPraktikan = currentUser?.role === 'praktikan';
 
-  const handleLogout = () =>
-    Alert.alert(
-      'Keluar dari akun?',
-      'Anda perlu masuk kembali untuk melihat data presensi.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Keluar',
-          style: 'destructive',
-          onPress: async () => {
-            setLoggingOut(true);
-            try {
-              await logout();
-              router.replace('/auth/login');
-            } catch (error) {
-              Alert.alert(
-                'Logout gagal',
-                error instanceof Error ? error.message : 'Coba lagi.'
-              );
-            } finally {
-              setLoggingOut(false);
-            }
-          },
-        },
-      ]
-    );
+  const handleLogout = () => setLogoutConfirmOpen(true);
+
+  const confirmLogout = async () => {
+    setLogoutConfirmOpen(false);
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.replace('/auth/login');
+    } catch (error) {
+      Alert.alert(
+        'Logout gagal',
+        error instanceof Error ? error.message : 'Coba lagi.'
+      );
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const baseSessions = useMemo(() => {
     if (!isPraktikan || !currentUser) return [];
@@ -92,6 +87,16 @@ export default function PraktikanHomeScreen() {
     () => new Set(myRecords.map((r) => r.sessionId)),
     [myRecords]
   );
+
+  const totalHistoryCount = useMemo(() => {
+    const seen = new Set(myRecords.map((r) => r.sessionId));
+    for (const p of myPermissions) {
+      if (p.status === 'approved') {
+        seen.add(p.sessionId);
+      }
+    }
+    return seen.size;
+  }, [myRecords, myPermissions]);
 
   const todayIso = getTodayLocalIso();
 
@@ -160,12 +165,17 @@ export default function PraktikanHomeScreen() {
                 accessibilityLabel="Logo DIPLabs"
               />
               <View style={styles.flexOne}>
-                <Text style={[styles.greeting, { color: colors.ink }]}>
-                  Selamat Pagi,{'\n'}
-                  {currentUser.name.split(' ')[0]}!
+                <Text
+                  numberOfLines={1}
+                  style={[styles.greeting, { color: colors.ink }]}
+                >
+                  {currentUser.name}
                 </Text>
                 {currentUser.className || currentUser.nim ? (
-                  <Text style={[styles.subGreeting, { color: colors.muted }]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.subGreeting, { color: colors.muted }]}
+                  >
                     {[currentUser.className, currentUser.nim]
                       .filter(Boolean)
                       .join(' · ')}
@@ -181,20 +191,20 @@ export default function PraktikanHomeScreen() {
                 style={({ pressed }) => [
                   styles.logoutAction,
                   {
-                    backgroundColor: colors.card,
-                    borderColor: pressed ? colors.yellow : colors.border,
+                    backgroundColor: colors.dangerBg,
+                    borderColor: colors.danger,
                   },
                   (pressed || loggingOut) && pressedFeedback,
                 ]}
               >
-                <Text style={[styles.logoutActionText, { color: colors.ink }]}>
+                <Text style={[styles.logoutActionText, { color: colors.dangerInk }]}>
                   {loggingOut ? '...' : 'Keluar'}
                 </Text>
               </Pressable>
             </View>
           </View>
 
-          {/* Hero Banner: Sesi Sedang Dibuka */}
+          {/* Hero Banner: Presensi Sesi */}
           <Pressable
             style={({ pressed }) => [
               styles.heroCard,
@@ -207,101 +217,172 @@ export default function PraktikanHomeScreen() {
                 : router.push('/praktikan/jadwal')
             }
           >
-            <View style={styles.heroTopRow}>
-              <View
-                style={[
-                  styles.heroPill,
-                  { backgroundColor: colors.yellowInk },
-                ]}
+            <View style={styles.heroTextCol}>
+              <Text style={[styles.heroTitle, { color: colors.yellowInk }]}>
+                Presensi Sesi
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.heroSummary, { color: colors.yellowInk }]}
               >
-                <Text style={styles.heroPillText}>
-                  {primaryOpenSession ? 'SESI DIBUKA' : 'STATUS PRESENSI'}
-                </Text>
-              </View>
-              {openSessions.length > 1 ? (
-                <Text style={[styles.heroExtra, { color: colors.yellowInk }]}>
-                  +{openSessions.length - 1} lainnya
-                </Text>
-              ) : null}
-            </View>
-
-            <Text style={[styles.heroTitle, { color: colors.yellowInk }]}>
-              {primaryOpenSession
-                ? primaryOpenSession.practicalName
-                : 'Belum ada sesi dibuka saat ini'}
-            </Text>
-            {primaryOpenSession ? (
-              <Text style={[styles.heroSummary, { color: colors.yellowInk }]}>
-                {`${primaryOpenSession.className} · ${primaryOpenSession.startTime}–${primaryOpenSession.endTime} WIB${primaryOpenSession.room ? ` · ${primaryOpenSession.room}` : ''}`}
-              </Text>
-            ) : null}
-
-            <View style={styles.heroFooter}>
-              <Text style={[styles.heroCta, { color: colors.yellowInk }]}>
                 {primaryOpenSession
-                  ? isPrimaryAttended
-                    ? 'Sudah Presensi ✓ · Lihat Detail →'
-                    : 'Presensi Sekarang →'
-                  : 'Lihat Semua Jadwal →'}
+                  ? `${primaryOpenSession.practicalName} · ${primaryOpenSession.startTime} WIB`
+                  : 'Belum ada sesi dibuka saat ini'}
               </Text>
             </View>
+            <Image
+              source={require('../../../assets/icons/calendar-banner.png')}
+              resizeMode="contain"
+              style={[styles.heroIcon, { tintColor: colors.yellowInk }]}
+            />
           </Pressable>
 
-          {/* Tagihan & Denda Card */}
-          <Pressable
-            onPress={() => router.push('/praktikan/tagihan')}
-            style={({ pressed }) => [
-              styles.billingCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: pressed
-                  ? colors.yellow
-                  : unpaidSummary.count > 0
-                    ? colors.danger
-                    : colors.border,
-              },
-              pressed && pressedFeedback,
-            ]}
-          >
-            <View style={styles.flexOne}>
-              <Text style={[styles.billingLabel, { color: colors.muted }]}>
-                Tagihan & Denda
-              </Text>
-              <Text style={[styles.billingAmount, { color: colors.ink }]}>
-                {formatRupiah(unpaidSummary.total)}
-              </Text>
-              <Text style={[styles.billingSub, { color: colors.muted }]}>
-                {unpaidSummary.count > 0
-                  ? `${unpaidSummary.count} tagihan keterlambatan perlu dibayar`
-                  : 'Tidak ada tagihan denda aktif saat ini'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.billingBadge,
+          {/* 2-Column Bento Cards: Tagihan & Denda + Riwayat Presensi */}
+          <View style={styles.bentoRow}>
+            <Pressable
+              onPress={() => router.push('/praktikan/tagihan')}
+              style={({ pressed }) => [
+                styles.bentoCard,
                 {
                   backgroundColor:
-                    unpaidSummary.count > 0 ? colors.dangerBg : colors.success,
+                    unpaidSummary.count > 0 ? colors.rose : colors.sage,
+                  borderColor: pressed
+                    ? colors.yellow
+                    : unpaidSummary.count > 0
+                      ? colors.danger
+                      : colors.border,
                 },
+                pressed && pressedFeedback,
               ]}
             >
-              <Text
-                style={[
-                  styles.billingBadgeText,
-                  {
-                    color:
-                      unpaidSummary.count > 0
-                        ? colors.dangerInk
-                        : colors.successInk,
-                  },
-                ]}
-              >
-                {unpaidSummary.count > 0 ? 'Bayar →' : 'Aman'}
-              </Text>
-            </View>
-          </Pressable>
+              <View style={styles.bentoTop}>
+                <Image
+                  source={require('../../../assets/icons/file-card.png')}
+                  resizeMode="contain"
+                  style={[
+                    styles.bentoIcon,
+                    {
+                      tintColor:
+                        unpaidSummary.count > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.bentoPill,
+                    {
+                      backgroundColor:
+                        unpaidSummary.count > 0
+                          ? colors.dangerBg
+                          : colors.success,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.bentoPillText,
+                      {
+                        color:
+                          unpaidSummary.count > 0
+                            ? colors.dangerInk
+                            : colors.successInk,
+                      },
+                    ]}
+                  >
+                    {unpaidSummary.count > 0
+                      ? `${unpaidSummary.count} belum lunas`
+                      : 'Aman'}
+                  </Text>
+                </View>
+              </View>
 
-          {/* Sesi Hari Ini */}
+              <View style={styles.bentoBody}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoTitle,
+                    {
+                      color:
+                        unpaidSummary.count > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                >
+                  Tagihan & Denda
+                </Text>
+                <Text
+                  style={[
+                    styles.bentoValue,
+                    {
+                      color:
+                        unpaidSummary.count > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                >
+                  {formatRupiah(unpaidSummary.total)}
+                </Text>
+                <Text
+                  style={[
+                    styles.bentoSub,
+                    {
+                      color:
+                        unpaidSummary.count > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                >
+                  {unpaidSummary.count > 0
+                    ? 'Perlu segera dibayar.'
+                    : 'Tidak ada denda aktif.'}
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/praktikan/riwayat')}
+              style={({ pressed }) => [
+                styles.bentoCard,
+                {
+                  backgroundColor: colors.lavender,
+                  borderColor: pressed ? colors.yellow : colors.border,
+                },
+                pressed && pressedFeedback,
+              ]}
+            >
+              <View style={styles.bentoTop}>
+                <Image
+                  source={require('../../../assets/icons/history-card.png')}
+                  resizeMode="contain"
+                  style={[styles.bentoIcon, { tintColor: colors.lavenderInk }]}
+                />
+              </View>
+
+              <View style={styles.bentoBody}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.bentoTitle, { color: colors.lavenderInk }]}
+                >
+                  Riwayat Presensi
+                </Text>
+                <Text
+                  style={[styles.bentoValue, { color: colors.lavenderInk }]}
+                >
+                  {`${totalHistoryCount} tercatat`}
+                </Text>
+                <Text style={[styles.bentoSub, { color: colors.lavenderInk }]}>
+                  Riwayat →
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Sesi Hari Ini (below the Bento cards) */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.ink }]}>
@@ -420,35 +501,18 @@ export default function PraktikanHomeScreen() {
               </View>
             )}
           </View>
-
-          {/* Compact Riwayat Presensi shortcut (not in bottom tabs) */}
-          <Pressable
-            onPress={() => router.push('/praktikan/riwayat')}
-            style={({ pressed }) => [
-              styles.historyCard,
-              {
-                backgroundColor: colors.lavender,
-                borderColor: pressed ? colors.yellow : colors.border,
-              },
-              pressed && pressedFeedback,
-            ]}
-          >
-            <View style={styles.flexOne}>
-              <Text
-                style={[styles.historyTitle, { color: colors.lavenderInk }]}
-              >
-                Riwayat Presensi
-              </Text>
-              <Text style={[styles.historySub, { color: colors.lavenderInk }]}>
-                {myRecords.length} catatan kehadiran tersimpan
-              </Text>
-            </View>
-            <Text style={[styles.historyLink, { color: colors.lavenderInk }]}>
-              Lihat →
-            </Text>
-          </Pressable>
         </View>
       </ScrollView>
+
+      <ConfirmActionModal
+        visible={logoutConfirmOpen}
+        title="Keluar dari akun?"
+        description="Anda perlu masuk kembali untuk melihat jadwal dan data presensi."
+        confirmLabel="Keluar"
+        confirmTone="danger"
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={confirmLogout}
+      />
     </SafeAreaView>
   );
 }
@@ -475,33 +539,32 @@ const styles = StyleSheet.create({
   },
   dashboardHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
   brandGreeting: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 10,
   },
   headerLogo: {
     width: 38,
     height: 34,
-    marginTop: 4,
   },
   flexOne: {
     flex: 1,
   },
   greeting: {
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: -0.4,
+    fontSize: 22,
+    lineHeight: 27,
+    letterSpacing: -0.3,
     fontWeight: '700',
   },
   subGreeting: {
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 2,
     fontWeight: '500',
   },
   headerActions: {
@@ -520,35 +583,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroCard: {
-    padding: 20,
+    paddingHorizontal: 22,
+    paddingVertical: 22,
     borderRadius: radius.xl,
-    gap: 8,
-  },
-  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 14,
   },
-  heroPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  heroPillText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  heroExtra: {
-    fontSize: 12,
-    fontWeight: '700',
+  heroTextCol: {
+    flex: 1,
+    gap: 6,
   },
   heroTitle: {
     fontSize: 20,
-    lineHeight: 26,
-    fontWeight: '800',
-    marginTop: 2,
+    lineHeight: 25,
+    fontWeight: '700',
   },
   heroSummary: {
     fontSize: 13,
@@ -556,42 +606,60 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     opacity: 0.9,
   },
-  heroFooter: {
-    marginTop: 6,
+  heroIcon: {
+    width: 28,
+    height: 28,
   },
-  heroCta: {
-    fontSize: 13,
-    fontWeight: '800',
+  bentoRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  billingCard: {
+  bentoCard: {
+    flex: 1,
     borderRadius: radius.xl,
     borderWidth: 1,
     padding: 18,
+    gap: 14,
+  },
+  bentoTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  billingLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+  bentoIcon: {
+    width: 24,
+    height: 24,
   },
-  billingAmount: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  billingSub: {
-    fontSize: 12,
-    marginTop: 3,
-  },
-  billingBadge: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  bentoPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: radius.pill,
   },
-  billingBadgeText: {
-    fontSize: 12,
+  bentoPillText: {
+    fontSize: 11,
     fontWeight: '700',
+  },
+  bentoBody: {
+    gap: 4,
+  },
+  bentoTitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    opacity: 0.85,
+  },
+  bentoValue: {
+    fontSize: 23,
+    lineHeight: 28,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginTop: 2,
+  },
+  bentoSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    opacity: 0.85,
   },
   sectionBlock: {
     gap: 12,

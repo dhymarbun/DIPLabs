@@ -80,7 +80,7 @@ service cloud.firestore {
 
     // classes/{classId}
     match /classes/{classId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create, update, delete: if isStaff();
     }
 

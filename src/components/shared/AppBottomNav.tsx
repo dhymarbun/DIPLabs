@@ -87,7 +87,16 @@ const ASPRAK_TABS: NavItem[] = [
     isActive: (p) =>
       p === '/asprak' ||
       p === '/asprak/' ||
-      (p.startsWith('/asprak/') && !p.startsWith('/asprak/izin')),
+      (p.startsWith('/asprak/') &&
+        !p.startsWith('/asprak/izin') &&
+        !p.startsWith('/asprak/praktikum')),
+  },
+  {
+    key: 'praktikum',
+    label: 'Praktikum',
+    href: '/asprak/praktikum',
+    icon: NAV_ICONS.calendar,
+    isActive: (p) => p.startsWith('/asprak/praktikum'),
   },
   {
     key: 'maps',
@@ -157,11 +166,11 @@ export function AppBottomNav() {
   const { authUser } = useAuth();
   const { myInvoices } = useBilling();
   const { pendingPermissions } = usePermissions();
-  const { colors } = useTheme();
+  const { colors, bottomNavHidden } = useTheme();
   const insets = useSafeAreaInsets();
 
   const area = String(segments[0] ?? '');
-  if (!authUser || !VISIBLE_AREAS.includes(area)) {
+  if (!authUser || bottomNavHidden || !VISIBLE_AREAS.includes(area)) {
     return null;
   }
 

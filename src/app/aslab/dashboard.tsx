@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
@@ -17,7 +17,13 @@ import { StateView } from '../../components/shared/StateView';
 import { StatusPill, type PillTone } from '../../components/shared/StatusPill';
 import { useTheme } from '../../context/ThemeContext';
 import type { FineInvoiceStatus } from '../../types/sprint4';
-import { formatRupiah, formatTimestampWIB, radius, ThemeColors } from '../../theme/tokens';
+import {
+  formatRupiah,
+  formatTimestampWIB,
+  pressedFeedback,
+  radius,
+  ThemeColors,
+} from '../../theme/tokens';
 
 type TimeFilter = 'day' | 'week' | 'month';
 
@@ -50,7 +56,7 @@ function invoiceTone(status: FineInvoiceStatus): PillTone {
 
 export default function AslabOperationalDashboardScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { authUser } = useAuth();
   const { laboratories, assignments, loading, error, refresh } =
@@ -98,7 +104,7 @@ export default function AslabOperationalDashboardScreen() {
 
   if (!authUser || !isAslab(authUser.role)) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.centered}>
           <StateView
             kind="unauthorized"
@@ -113,43 +119,56 @@ export default function AslabOperationalDashboardScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
           <View style={styles.headerRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Dashboard Aslab</Text>
-              <Text style={styles.subtitle}>
-                Operasional laboratorium & riwayat keuangan denda (WIB / Asia/Jakarta)
-              </Text>
-            </View>
+            <Text style={[styles.title, { flex: 1 }]}>Dashboard Aslab</Text>
             <Pressable
               onPress={() => {
                 refresh();
                 refreshBilling();
               }}
-              style={styles.refreshBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Segarkan data"
+              style={({ pressed }) => [
+                styles.refreshBtn,
+                pressed && pressedFeedback,
+              ]}
             >
-              <Text style={styles.refreshText}>Segarkan</Text>
+              <Text style={styles.refreshIcon}>↻</Text>
             </Pressable>
           </View>
 
-          <View style={styles.filterRow}>
+          <View style={styles.filterTrack}>
             {FILTER_OPTIONS.map((opt) => {
               const active = period === opt.key;
               return (
                 <Pressable
                   key={opt.key}
                   onPress={() => setPeriod(opt.key)}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  style={({ pressed }) => [
+                    styles.filterSegment,
+                    active && {
+                      backgroundColor: isDark
+                        ? colors.yellowSoft
+                        : colors.yellow,
+                    },
+                    pressed && pressedFeedback,
+                  ]}
                 >
                   <Text
                     style={[
                       styles.filterChipText,
-                      active && styles.filterChipTextActive,
+                      active && {
+                        color: isDark
+                          ? colors.yellowSoftInk
+                          : colors.yellowInk,
+                        fontWeight: '700',
+                      },
                     ]}
                   >
                     {opt.label}
@@ -299,26 +318,36 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   scrollContent: { padding: 20, paddingBottom: 36, alignItems: 'center' },
   container: { width: '100%', maxWidth: 680, gap: 16 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.ink },
-  subtitle: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  title: { fontSize: 24, fontWeight: '700', color: colors.ink },
   refreshBtn: {
-    backgroundColor: colors.sage,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-  },
-  refreshText: { fontSize: 12, fontWeight: '700', color: colors.ink },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: {
-    flex: 1,
+    width: 38,
+    height: 38,
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshIcon: { fontSize: 19, lineHeight: 22, fontWeight: '700', color: colors.ink },
+  filterTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    padding: 4,
+    gap: 2,
+  },
+  filterSegment: {
+    flex: 1,
     borderRadius: radius.pill,
     paddingVertical: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  filterChipActive: { backgroundColor: colors.yellow },
   filterChipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  filterChipTextActive: { color: colors.ink, fontWeight: '700' },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   kpiCard: {
     width: '48%',

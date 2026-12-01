@@ -12,12 +12,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { SessionCard } from '../../components/asprak/SessionCard';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
+import { usePermissions } from '../../context/PermissionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
 import { SessionStatus } from '../../types/attendance';
-import { ThemeColors } from '../../theme/tokens';
+import { pressedFeedback, radius, ThemeColors } from '../../theme/tokens';
+
+const ASPRAK_ICONS = {
+  calendar: require('../../../assets/icons/calendar-card.png'),
+  file: require('../../../assets/icons/file-card.png'),
+};
 
 type FilterType = 'all' | SessionStatus;
 
@@ -31,7 +38,7 @@ const FILTER_OPTIONS: { key: FilterType; label: string }[] = [
 export default function AsistenScheduleScreen() {
   const router = useRouter();
   const { authUser, authLoading, logout } = useAuth();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const {
     sessions,
@@ -40,30 +47,31 @@ export default function AsistenScheduleScreen() {
     getAttendanceForSession,
     seedInitialData,
   } = useAttendance();
+  const { pendingPermissions } = usePermissions();
 
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
   const [seeding, setSeeding] = useState<boolean>(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false);
 
   const filteredSessions = useMemo(() => {
     if (selectedFilter === 'all') return sessions;
     return sessions.filter((s) => s.status === selectedFilter);
   }, [sessions, selectedFilter]);
 
-  const handleLogout = () => Alert.alert(
-    'Keluar dari akun?',
-    'Anda perlu masuk kembali untuk mengelola praktikum.',
-    [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: async () => {
-        try {
-          await logout();
-          router.replace('/auth/login');
-        } catch (error) {
-          Alert.alert('Logout gagal', error instanceof Error ? error.message : 'Coba lagi.');
-        }
-      } },
-    ]
-  );
+  const handleLogout = () => setLogoutConfirmOpen(true);
+
+  const confirmLogout = async () => {
+    setLogoutConfirmOpen(false);
+    try {
+      await logout();
+      router.replace('/auth/login');
+    } catch (error) {
+      Alert.alert(
+        'Logout gagal',
+        error instanceof Error ? error.message : 'Coba lagi.'
+      );
+    }
+  };
 
   const handleSeed = async () => {
     setSeeding(true);
@@ -96,28 +104,137 @@ export default function AsistenScheduleScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
+          {/* Unified Header */}
           <View style={styles.brandHeader}>
-            <Image source={require('../../../assets/diplabs-logo.png')} resizeMode="contain" style={styles.headerLogo} accessibilityLabel="Logo DIPLabs" />
-            <Text style={[styles.pageTitle, { flex: 1 }]}>Dashboard Asprak</Text>
-            <ThemeToggleButton compact />
-          </View>
-          {/* User Header */}
-          <View style={styles.profileRow}>
+            <Image
+              source={require('../../../assets/diplabs-logo.png')}
+              resizeMode="contain"
+              style={styles.headerLogo}
+              accessibilityLabel="Logo DIPLabs"
+            />
             <View style={{ flex: 1 }}>
-              <Text style={styles.greeting}>{authUser.name}</Text>
-              <Text style={styles.profileSub}>
-                {authUser.nim ?? authUser.email}
-                {authUser.className ? ` (${authUser.className})` : ''}
+              <Text numberOfLines={1} style={styles.greeting}>
+                {authUser.name}
+              </Text>
+              <Text numberOfLines={1} style={styles.profileSub}>
+                {[authUser.className, authUser.nim ?? authUser.email]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Text>
             </View>
+            <View style={styles.headerActions}>
+              <ThemeToggleButton compact />
+              <Pressable
+                onPress={handleLogout}
+                style={({ pressed }) => [
+                  styles.logoutBtn,
+                  pressed && pressedFeedback,
+                ]}
+              >
+                <Text style={styles.logoutBtnText}>Keluar</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Compact Quick-Action Tiles (Android Quick Settings style) */}
+          <View style={styles.featureRow}>
             <Pressable
-              onPress={handleLogout}
+              onPress={() => router.push('/asprak/praktikum')}
               style={({ pressed }) => [
-                styles.logoutBtn,
-                pressed && styles.pressed,
+                styles.featureTile,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: pressed ? colors.yellow : colors.border,
+                },
+                pressed && pressedFeedback,
               ]}
             >
-              <Text style={styles.logoutBtnText}>Keluar</Text>
+              <View
+                style={[styles.tileIconBox, { backgroundColor: colors.sage }]}
+              >
+                <Image
+                  source={ASPRAK_ICONS.calendar}
+                  resizeMode="contain"
+                  style={[styles.tileIcon, { tintColor: colors.sageInk }]}
+                />
+              </View>
+              <View style={styles.tileTextWrap}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.tileTitle, { color: colors.ink }]}
+                >
+                  Praktikum
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.tileSub, { color: colors.muted }]}
+                >
+                  {sessions.length} sesi
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/asprak/izin')}
+              style={({ pressed }) => [
+                styles.featureTile,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: pressed ? colors.yellow : colors.border,
+                },
+                pressed && pressedFeedback,
+              ]}
+            >
+              <View
+                style={[
+                  styles.tileIconBox,
+                  { backgroundColor: colors.lavender },
+                ]}
+              >
+                <Image
+                  source={ASPRAK_ICONS.file}
+                  resizeMode="contain"
+                  style={[styles.tileIcon, { tintColor: colors.lavenderInk }]}
+                />
+                {pendingPermissions.length > 0 ? (
+                  <View
+                    style={[
+                      styles.tileRedBadge,
+                      { backgroundColor: colors.danger },
+                    ]}
+                  >
+                    <Text style={styles.tileRedBadgeText}>
+                      {pendingPermissions.length > 9
+                        ? '9+'
+                        : pendingPermissions.length}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.tileTextWrap}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.tileTitle, { color: colors.ink }]}
+                >
+                  Daftar Izin
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.tileSub,
+                    {
+                      color:
+                        pendingPermissions.length > 0
+                          ? colors.dangerInk
+                          : colors.muted,
+                      fontWeight:
+                        pendingPermissions.length > 0 ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {pendingPermissions.length} menunggu
+                </Text>
+              </View>
             </Pressable>
           </View>
 
@@ -127,27 +244,34 @@ export default function AsistenScheduleScreen() {
             </View>
           ) : null}
 
-          {/* Filter Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-          >
+          {/* Unified Segmented Pill Filter */}
+          <View style={styles.filterTrack}>
             {FILTER_OPTIONS.map((item) => {
               const isActive = selectedFilter === item.key;
               return (
                 <Pressable
                   key={item.key}
                   onPress={() => setSelectedFilter(item.key)}
-                  style={[
-                    styles.filterChip,
-                    isActive && styles.filterChipActive,
+                  style={({ pressed }) => [
+                    styles.filterSegment,
+                    isActive && {
+                      backgroundColor: isDark
+                        ? colors.yellowSoft
+                        : colors.yellow,
+                    },
+                    pressed && pressedFeedback,
                   ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
                       styles.filterChipText,
-                      isActive && styles.filterChipTextActive,
+                      isActive && {
+                        color: isDark
+                          ? colors.yellowSoftInk
+                          : colors.yellowInk,
+                        fontWeight: '700',
+                      },
                     ]}
                   >
                     {item.label}
@@ -155,7 +279,7 @@ export default function AsistenScheduleScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
 
           {/* Session List */}
           {sessionsLoading ? (
@@ -205,6 +329,16 @@ export default function AsistenScheduleScreen() {
           )}
         </View>
       </ScrollView>
+
+      <ConfirmActionModal
+        visible={logoutConfirmOpen}
+        title="Keluar dari akun?"
+        description="Anda perlu masuk kembali untuk mengelola sesi dan izin praktikum."
+        confirmLabel="Keluar"
+        confirmTone="danger"
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={confirmLogout}
+      />
     </SafeAreaView>
   );
 }
@@ -219,11 +353,49 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   guardSub: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   primaryBtn: { backgroundColor: colors.yellow, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, marginTop: 6 },
   primaryBtnText: { color: colors.yellowInk, fontSize: 13, fontWeight: '700' },
-  profileRow: { backgroundColor: colors.card, borderRadius: 28, padding: 16, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  greeting: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  profileSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  logoutBtn: { backgroundColor: colors.rose, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  logoutBtnText: { fontSize: 12, fontWeight: '700', color: colors.roseInk },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  greeting: { fontSize: 22, lineHeight: 27, letterSpacing: -0.3, fontWeight: '700', color: colors.ink },
+  profileSub: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: '500' },
+  logoutBtn: { backgroundColor: colors.dangerBg, borderWidth: 1, borderColor: colors.danger, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999 },
+  logoutBtnText: { fontSize: 12, fontWeight: '700', color: colors.dangerInk },
+  featureRow: { flexDirection: 'row', gap: 10 },
+  featureTile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: 10,
+    gap: 10,
+  },
+  tileIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  tileRedBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 999,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileRedBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  tileIcon: { width: 22, height: 22 },
+  tileTextWrap: { flex: 1, gap: 2 },
+  tileTitle: { fontSize: 14, fontWeight: '700' },
+  tileSub: { fontSize: 12, fontWeight: '500' },
   quickNavRow: { flexDirection: 'row', gap: 10 },
   quickNavCard: { flex: 1, backgroundColor: colors.yellowSoft, borderRadius: 28, padding: 16, borderWidth: 1, borderColor: colors.border },
   quickNavHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -234,11 +406,25 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   errorBanner: { backgroundColor: colors.dangerBg, borderColor: colors.danger, borderWidth: 1, borderRadius: 20, padding: 12 },
   errorBannerText: { color: colors.dangerInk, fontSize: 12 },
   pressed: { opacity: 0.72, transform: [{ scale: 0.975 }] },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  filterChipActive: { backgroundColor: colors.yellow, borderColor: colors.yellow },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  filterChipTextActive: { color: colors.yellowInk },
+  filterTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    padding: 4,
+    gap: 2,
+  },
+  filterSegment: {
+    flexGrow: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipText: { fontSize: 12, fontWeight: '600', color: colors.muted },
   emptyState: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptySubtitle: { fontSize: 13, color: colors.muted, textAlign: 'center' },

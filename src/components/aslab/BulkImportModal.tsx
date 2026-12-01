@@ -24,7 +24,12 @@ import type {
   BulkImportType,
 } from '../../types/sprint4';
 import { useTheme } from '../../context/ThemeContext';
-import { radius, ThemeColors } from '../../theme/tokens';
+import {
+  pressedFeedback,
+  radius,
+  ThemeColors,
+  triggerErrorVibrate,
+} from '../../theme/tokens';
 import { StatusPill, type PillTone } from '../shared/StatusPill';
 
 type BulkImportModalProps = {
@@ -121,6 +126,7 @@ export function BulkImportModal({
   const handleParse = () => {
     const parsed = parseAndValidate(type, csvText);
     if (parsed.length === 0) {
+      triggerErrorVibrate();
       setMessage('CSV kosong atau tidak memiliki baris data di bawah header.');
       setRows([]);
       return;
@@ -176,6 +182,7 @@ export function BulkImportModal({
       : rows.filter((r) => r.status !== 'completed');
 
     if (targets.length === 0) {
+      triggerErrorVibrate();
       setMessage('Tidak ada baris yang perlu disimpan.');
       return;
     }
@@ -202,6 +209,7 @@ export function BulkImportModal({
       );
       onCommitted?.(commitRes);
     } catch (error) {
+      triggerErrorVibrate();
       setMessage(
         error instanceof Error ? error.message : 'Gagal menjalankan bulk insert.'
       );
@@ -231,7 +239,13 @@ export function BulkImportModal({
                 </Text>
               )}
             </View>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
+            <Pressable
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.closeBtn,
+                pressed && pressedFeedback,
+              ]}
+            >
               <Text style={styles.closeText}>Tutup</Text>
             </Pressable>
           </View>
@@ -242,10 +256,22 @@ export function BulkImportModal({
             contentContainerStyle={styles.body}
           >
             <View style={styles.actionRow}>
-              <Pressable onPress={handleDownloadTemplate} style={styles.secondaryBtn}>
+              <Pressable
+                onPress={handleDownloadTemplate}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  pressed && pressedFeedback,
+                ]}
+              >
                 <Text style={styles.secondaryText}>Unduh Template CSV</Text>
               </Pressable>
-              <Pressable onPress={handleParse} style={styles.primaryBtn}>
+              <Pressable
+                onPress={handleParse}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && pressedFeedback,
+                ]}
+              >
                 <Text style={styles.primaryText}>Validasi & Pratinjau</Text>
               </Pressable>
             </View>

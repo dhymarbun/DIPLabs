@@ -1,4 +1,7 @@
+import { Platform, Vibration } from 'react-native';
+
 export type ThemeMode = 'dark' | 'light';
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export type ThemeColors = {
   canvas: string;
@@ -34,36 +37,36 @@ export type ThemeColors = {
 };
 
 export const darkColors: ThemeColors = {
-  canvas: '#0D0F14',
-  surface: '#141821',
-  card: '#1A1F2B',
-  cardAlt: '#232938',
-  ink: '#F3F4F6',
-  muted: '#9AA3B2',
-  border: '#2B3245',
+  canvas: '#141413',
+  surface: '#1A1A18',
+  card: '#1F1F1D',
+  cardAlt: '#272724',
+  ink: '#F4F3EE',
+  muted: '#A3A29A',
+  border: '#30302C',
   yellow: '#F5B82E',
-  yellowInk: '#14161C',
+  yellowInk: '#141413',
   yellowSoft: '#2E2614',
   yellowSoftInk: '#FBD36B',
-  sage: '#162821',
+  sage: '#1C2620',
   sageInk: '#8CE0B8',
-  rose: '#2E1A1E',
+  rose: '#2C1C1C',
   roseInk: '#F6A6B2',
-  lavender: '#201B33',
+  lavender: '#221E2E',
   lavenderInk: '#C4B5FD',
-  success: '#142B1E',
+  success: '#17291E',
   successInk: '#4ADE80',
   danger: '#EF5350',
-  dangerBg: '#32191B',
+  dangerBg: '#301B1B',
   dangerInk: '#FCA5A5',
   warningBg: '#302512',
   warningInk: '#FCD34D',
-  navBg: '#131720',
-  navBorder: '#242B3B',
+  navBg: '#191917',
+  navBorder: '#2B2B27',
   navActiveBg: '#2E2614',
   navActiveInk: '#F5B82E',
-  navInactiveInk: '#8A94A6',
-  brandSurface: '#181D28',
+  navInactiveInk: '#93928A',
+  brandSurface: '#1F1F1D',
 };
 
 export const lightColors: ThemeColors = {
@@ -114,6 +117,19 @@ export const pressedFeedback = {
   opacity: 0.76,
   transform: [{ scale: 0.968 }],
 } as const;
+
+export function triggerErrorVibrate(): void {
+  if (Platform.OS === 'web') return;
+  try {
+    if (Platform.OS === 'android') {
+      Vibration.vibrate([0, 45, 55, 45]);
+    } else {
+      Vibration.vibrate(50);
+    }
+  } catch {
+    // Ignore if device has no vibrator
+  }
+}
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;

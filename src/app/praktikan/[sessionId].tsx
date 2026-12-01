@@ -44,9 +44,21 @@ export default function PraktikanSessionDetailScreen() {
     );
   }, [currentUser, session, getAttendanceForStudent]);
 
-  const hasPermissionForSession = useMemo(
-    () => myPermissions.some((p) => p.sessionId === session?.id),
+  const hasActivePermissionForSession = useMemo(
+    () =>
+      myPermissions.some(
+        (p) => p.sessionId === session?.id && p.status !== 'rejected'
+      ),
     [myPermissions, session?.id]
+  );
+
+  const hasRejectedPermissionForSession = useMemo(
+    () =>
+      !hasActivePermissionForSession &&
+      myPermissions.some(
+        (p) => p.sessionId === session?.id && p.status === 'rejected'
+      ),
+    [hasActivePermissionForSession, myPermissions, session?.id]
   );
 
   const isPraktikan = currentUser?.role === 'praktikan';
@@ -54,7 +66,7 @@ export default function PraktikanSessionDetailScreen() {
     isPraktikan &&
     session?.status === 'open' &&
     !myRecord &&
-    !hasPermissionForSession;
+    !hasActivePermissionForSession;
   const canSubmitPermission = session?.status === 'open';
   const isParticipant = session?.participantIds?.includes(
     currentUser?.id ?? ''
@@ -245,7 +257,7 @@ export default function PraktikanSessionDetailScreen() {
                   Kehadiran Anda tercatat pada sesi ini.
                 </Text>
               </View>
-            ) : hasPermissionForSession ? (
+            ) : hasActivePermissionForSession ? (
               <View
                 style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
               >
@@ -253,8 +265,8 @@ export default function PraktikanSessionDetailScreen() {
                   Pengajuan izin tercatat
                 </Text>
                 <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
-                  Anda sudah mengajukan izin untuk sesi ini. Presensi tidak
-                  dapat dilakukan.
+                  Anda sudah mengajukan izin yang sedang menunggu atau disetujui
+                  untuk sesi ini. Presensi tidak perlu dilakukan.
                 </Text>
               </View>
             ) : session.status === 'upcoming' ? (
@@ -281,22 +293,42 @@ export default function PraktikanSessionDetailScreen() {
                 </Text>
               </View>
             ) : (
-              <Pressable
-                disabled={!canCheckIn}
-                onPress={handlePresensi}
-                style={({ pressed }) => [
-                  styles.presensiBtn,
-                  { backgroundColor: colors.yellow },
-                  !canCheckIn && styles.btnDisabled,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text
-                  style={[styles.presensiBtnText, { color: colors.yellowInk }]}
+              <>
+                {hasRejectedPermissionForSession ? (
+                  <View
+                    style={[
+                      styles.warningBox,
+                      { backgroundColor: colors.warningBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.warningText,
+                        { color: colors.warningInk },
+                      ]}
+                    >
+                      Pengajuan izin sebelumnya ditolak. Anda masih dapat
+                      melakukan presensi selama sesi dibuka.
+                    </Text>
+                  </View>
+                ) : null}
+                <Pressable
+                  disabled={!canCheckIn}
+                  onPress={handlePresensi}
+                  style={({ pressed }) => [
+                    styles.presensiBtn,
+                    { backgroundColor: colors.yellow },
+                    !canCheckIn && styles.btnDisabled,
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  Lakukan Presensi Lokasi
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[styles.presensiBtnText, { color: colors.yellowInk }]}
+                  >
+                    Lakukan Presensi Lokasi
+                  </Text>
+                </Pressable>
+              </>
             )}
           </View>
 

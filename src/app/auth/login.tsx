@@ -16,7 +16,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
 import { isFirebaseConfigured } from '../../firebase/config';
 import { normalizeRole } from '../../services/sprint4/role';
-import { radius } from '../../theme/tokens';
+import { radius, triggerErrorVibrate } from '../../theme/tokens';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -40,10 +40,12 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email.trim()) {
+      triggerErrorVibrate();
       setErrorMessage('Masukkan alamat email terlebih dahulu.');
       return;
     }
     if (!password) {
+      triggerErrorVibrate();
       setErrorMessage('Masukkan password terlebih dahulu.');
       return;
     }
@@ -53,6 +55,7 @@ export default function LoginScreen() {
     try {
       await login(email.trim(), password);
     } catch (err) {
+      triggerErrorVibrate();
       setErrorMessage(
         err instanceof Error ? err.message : 'Gagal masuk ke akun.'
       );

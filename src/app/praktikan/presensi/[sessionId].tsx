@@ -18,7 +18,7 @@ import { StateView } from '../../../components/shared/StateView';
 import { formatCheckInTime } from '../riwayat';
 import { validateLocation } from '../../../services/location';
 import { Laboratory, LocationCheckResult } from '../../../types/location';
-import { radius } from '../../../theme/tokens';
+import { radius, triggerErrorVibrate } from '../../../theme/tokens';
 
 export default function LocationAttendanceScreen() {
   const router = useRouter();
@@ -69,6 +69,7 @@ export default function LocationAttendanceScreen() {
           : { text: `Presensi gagal: ${attendance.reason}.`, isError: true }
       );
     } else if (!locationResult.ok) {
+      triggerErrorVibrate();
       setFeedback({ text: locationResult.message, isError: true });
     } else if (record) {
       setFeedback({

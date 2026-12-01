@@ -189,7 +189,7 @@ export default function PraktikanPaymentHistoryScreen() {
                   style={[
                     styles.filterChip,
                     {
-                      backgroundColor: active ? colors.yellow : colors.card,
+                      backgroundColor: active ? colors.yellowSoft : colors.card,
                       borderColor: active ? colors.yellow : colors.border,
                     },
                   ]}
@@ -197,7 +197,7 @@ export default function PraktikanPaymentHistoryScreen() {
                   <Text
                     style={[
                       styles.filterChipText,
-                      { color: active ? colors.yellowInk : colors.ink },
+                      { color: active ? colors.yellowSoftInk : colors.muted },
                       active && styles.filterChipTextActive,
                     ]}
                   >

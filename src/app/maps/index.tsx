@@ -1,22 +1,85 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import MapView, { Circle, Marker } from 'react-native-maps';
+import { useFocusEffect } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import MapView, { Circle, MapStyleElement, Marker } from 'react-native-maps';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useTheme } from '../../context/ThemeContext';
 import { StateView } from '../../components/shared/StateView';
 import { GeoCoordinates, Laboratory } from '../../types/location';
 import {
   subscribeLaboratories,
+  updateCachedLocation,
   watchDeviceLocation,
 } from '../../services/location';
 import { pressedFeedback, radius } from '../../theme/tokens';
+
+const DARK_MAP_STYLE: MapStyleElement[] = [
+  { elementType: 'geometry', stylers: [{ color: '#141821' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#9aa3b2' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#141821' }] },
+  {
+    featureType: 'administrative.locality',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#d1d5db' }],
+  },
+  {
+    featureType: 'poi',
+    elementType: 'geometry',
+    stylers: [{ color: '#1a1f2b' }],
+  },
+  {
+    featureType: 'poi',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#8a94a6' }],
+  },
+  {
+    featureType: 'poi.park',
+    elementType: 'geometry',
+    stylers: [{ color: '#16241d' }],
+  },
+  {
+    featureType: 'road',
+    elementType: 'geometry',
+    stylers: [{ color: '#232a3b' }],
+  },
+  {
+    featureType: 'road',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#181e2c' }],
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'geometry',
+    stylers: [{ color: '#2f3950' }],
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#1a2030' }],
+  },
+  {
+    featureType: 'transit',
+    elementType: 'geometry',
+    stylers: [{ color: '#1c2333' }],
+  },
+  {
+    featureType: 'water',
+    elementType: 'geometry',
+    stylers: [{ color: '#0b0e14' }],
+  },
+  {
+    featureType: 'water',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#64748b' }],
+  },
+];
 
 function matches(session: { labId?: string; room?: string }, lab: Laboratory) {
   return (
@@ -26,6 +89,72 @@ function matches(session: { labId?: string; room?: string }, lab: Laboratory) {
   );
 }
 
+const LabMarker = React.memo(function LabMarker({
+  lab,
+  isSelected,
+  onPress,
+}: {
+  lab: Laboratory;
+  isSelected: boolean;
+  onPress: (lab: Laboratory) => void;
+}) {
+  const [tracksViewChanges, setTracksViewChanges] = useState(true);
+  const labelText = lab.room || lab.name;
+
+  useEffect(() => {
+    setTracksViewChanges(true);
+    const timer = setTimeout(() => setTracksViewChanges(false), 250);
+    return () => clearTimeout(timer);
+  }, [isSelected, labelText]);
+
+  const coordinate = useMemo(
+    () => ({ latitude: lab.latitude, longitude: lab.longitude }),
+    [lab.latitude, lab.longitude]
+  );
+
+  return (
+    <Marker
+      coordinate={coordinate}
+      title={lab.name}
+      description={`${lab.room} · Radius ${lab.radiusMeters} m`}
+      onPress={() => onPress(lab)}
+      anchor={{ x: 0.5, y: 1 }}
+      zIndex={isSelected ? 20 : 10}
+      tracksViewChanges={tracksViewChanges}
+    >
+      <View
+        style={styles.markerWrapper}
+        onLayout={() => {
+          setTimeout(() => setTracksViewChanges(false), 150);
+        }}
+      >
+        <View
+          style={[
+            styles.labelPill,
+            isSelected && styles.labelPillSelected,
+          ]}
+        >
+          <Text
+            style={[
+              styles.labelText,
+              isSelected && styles.labelTextSelected,
+            ]}
+            numberOfLines={1}
+          >
+            {labelText}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.pinDot,
+            isSelected && styles.pinDotSelected,
+          ]}
+        />
+      </View>
+    </Marker>
+  );
+});
+
 export default function LaboratoryMapScreen() {
   const mapRef = useRef<MapView>(null);
   const { sessions } = useAttendance();
@@ -33,7 +162,7 @@ export default function LaboratoryMapScreen() {
   const [laboratories, setLaboratories] = useState<Laboratory[]>([]);
   const [selected, setSelected] = useState<Laboratory>();
 
-  const focusLaboratory = (lab: Laboratory) => {
+  const focusLaboratory = useCallback((lab: Laboratory) => {
     setSelected(lab);
     mapRef.current?.animateToRegion(
       {
@@ -44,7 +173,7 @@ export default function LaboratoryMapScreen() {
       },
       350
     );
-  };
+  }, []);
   const [userLocation, setUserLocation] = useState<GeoCoordinates>();
   const [locationMessage, setLocationMessage] = useState(
     'Mencari lokasi perangkat...'
@@ -57,21 +186,23 @@ export default function LaboratoryMapScreen() {
       ),
     []
   );
-  useEffect(
-    () =>
-      watchDeviceLocation(
-        (coords) => {
-          setUserLocation(coords);
-          setLocationMessage('Lokasi Anda:');
-        },
-        (error) =>
-          setLocationMessage(
-            error === 'denied'
-              ? 'Izin lokasi ditolak.'
-              : 'Lokasi perangkat tidak tersedia.'
-          )
-      ),
-    []
+  useFocusEffect(
+    useCallback(
+      () =>
+        watchDeviceLocation(
+          (coords) => {
+            setUserLocation(coords);
+            setLocationMessage('Lokasi Anda:');
+          },
+          (error) =>
+            setLocationMessage(
+              error === 'denied'
+                ? 'Izin lokasi ditolak.'
+                : 'Lokasi perangkat tidak tersedia.'
+            )
+        ),
+      []
+    )
   );
 
   const active = useMemo(
@@ -103,26 +234,57 @@ export default function LaboratoryMapScreen() {
     ? {
         latitude: laboratories[0].latitude,
         longitude: laboratories[0].longitude,
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
+        latitudeDelta: 0.0035,
+        longitudeDelta: 0.0035,
       }
     : undefined;
 
+  const hasAutoFittedRef = useRef(false);
+  useEffect(() => {
+    if (hasAutoFittedRef.current || laboratories.length === 0) return;
+    hasAutoFittedRef.current = true;
+    const timer = setTimeout(() => {
+      if (laboratories.length >= 2) {
+        const lats = laboratories.map((lab) => lab.latitude);
+        const lngs = laboratories.map((lab) => lab.longitude);
+        const minLat = Math.min(...lats);
+        const maxLat = Math.max(...lats);
+        const minLng = Math.min(...lngs);
+        const maxLng = Math.max(...lngs);
+        mapRef.current?.animateToRegion(
+          {
+            latitude: (minLat + maxLat) / 2,
+            longitude: (minLng + maxLng) / 2,
+            latitudeDelta: Math.max((maxLat - minLat) * 1.6, 0.0035),
+            longitudeDelta: Math.max((maxLng - minLng) * 1.6, 0.0035),
+          },
+          300
+        );
+      } else {
+        mapRef.current?.animateToRegion(
+          {
+            latitude: laboratories[0].latitude,
+            longitude: laboratories[0].longitude,
+            latitudeDelta: 0.0035,
+            longitudeDelta: 0.0035,
+          },
+          300
+        );
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [laboratories]);
+
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: colors.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          <View>
-            <Text style={[styles.title, { color: colors.ink }]}>
-              Peta Laboratorium
-            </Text>
-            <Text style={[styles.subtitle, { color: colors.muted }]}>
-              Lokasi dan radius presensi laboratorium secara real-time
-            </Text>
-          </View>
+          <Text style={[styles.title, { color: colors.ink }]}>
+            Peta Laboratorium
+          </Text>
 
           <View
             style={[
@@ -136,11 +298,28 @@ export default function LaboratoryMapScreen() {
                 style={StyleSheet.absoluteFill}
                 initialRegion={initialRegion}
                 showsUserLocation
+                showsMyLocationButton
+                toolbarEnabled
+                onUserLocationChange={(event) => {
+                  const coord = event.nativeEvent.coordinate;
+                  if (coord && Number.isFinite(coord.latitude) && Number.isFinite(coord.longitude)) {
+                    const nextCoords = {
+                      latitude: coord.latitude,
+                      longitude: coord.longitude,
+                    };
+                    updateCachedLocation(nextCoords);
+                    setUserLocation(nextCoords);
+                    setLocationMessage('Lokasi Anda:');
+                  }
+                }}
+                loadingEnabled
+                loadingBackgroundColor={colors.cardAlt}
+                loadingIndicatorColor={colors.yellow}
                 userInterfaceStyle={isDark ? 'dark' : 'light'}
+                customMapStyle={isDark ? DARK_MAP_STYLE : []}
               >
                 {laboratories.map((lab) => {
                   const isSelected = selected?.id === lab.id;
-                  const labelText = lab.room || lab.name;
                   return (
                     <React.Fragment key={lab.id}>
                       {lab.radiusMeters > 0 ? (
@@ -159,61 +338,14 @@ export default function LaboratoryMapScreen() {
                           strokeWidth={1.5}
                         />
                       ) : null}
-                      <Marker
-                        coordinate={{
-                          latitude: lab.latitude,
-                          longitude: lab.longitude,
-                        }}
-                        title={lab.name}
-                        description={`${lab.room} · Radius ${lab.radiusMeters} m`}
-                        onPress={() => focusLaboratory(lab)}
-                        anchor={{ x: 0.5, y: 1 }}
-                        zIndex={isSelected ? 20 : 10}
-                      >
-                        <View style={styles.markerWrapper}>
-                          <View
-                            style={[
-                              styles.labelPill,
-                              isSelected && styles.labelPillSelected,
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.labelText,
-                                isSelected && styles.labelTextSelected,
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {labelText}
-                            </Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.pinDot,
-                              isSelected && styles.pinDotSelected,
-                            ]}
-                          />
-                        </View>
-                      </Marker>
+                      <LabMarker
+                        lab={lab}
+                        isSelected={isSelected}
+                        onPress={focusLaboratory}
+                      />
                     </React.Fragment>
                   );
                 })}
-                {userLocation ? (
-                  <Marker
-                    coordinate={userLocation}
-                    title="Lokasi Anda"
-                    anchor={{ x: 0.5, y: 0.5 }}
-                    zIndex={1}
-                    tappable={false}
-                  >
-                    <View style={styles.markerWrapper}>
-                      <View style={styles.userPill}>
-                        <Text style={styles.userPillText}>Anda</Text>
-                      </View>
-                      <View style={styles.userDot} />
-                    </View>
-                  </Marker>
-                ) : null}
               </MapView>
             ) : (
               <View style={styles.mapEmpty}>
@@ -343,6 +475,27 @@ const styles = StyleSheet.create({
   },
   mapEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   mapLabel: { fontSize: 13, fontWeight: '600' },
+  myLocationBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.22,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  myLocationIcon: {
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
   markerWrapper: { alignItems: 'center' },
   labelPill: {
     backgroundColor: '#1A1F2B',

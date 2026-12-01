@@ -12,18 +12,54 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { collection, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { useTheme } from '../../context/ThemeContext';
-import { UserRole } from '../../types/attendance';
+import { db, isFirebaseConfigured } from '../../firebase/config';
+import { PracticumClass, UserRole } from '../../types/attendance';
 import { normalizeRole } from '../../services/sprint4/role';
-import { radius } from '../../theme/tokens';
+import { radius, triggerErrorVibrate } from '../../theme/tokens';
 
 export default function RegisterScreen() {
   const router = useRouter();
   const { register, authUser, authLoading } = useAuth();
-  const { classes } = useAttendance();
+  const { classes: contextClasses } = useAttendance();
   const { colors } = useTheme();
+
+  const [publicClasses, setPublicClasses] = useState<PracticumClass[]>([]);
+  const [classesLoading, setClassesLoading] = useState<boolean>(isFirebaseConfigured);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) {
+      setClassesLoading(false);
+      return;
+    }
+    setClassesLoading(true);
+    const unsub = onSnapshot(
+      collection(db, 'classes'),
+      (snapshot) => {
+        const list = snapshot.docs
+          .map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              name: String(d.name ?? ''),
+            };
+          })
+          .filter((item) => item.name.length > 0)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setPublicClasses(list);
+        setClassesLoading(false);
+      },
+      () => {
+        setClassesLoading(false);
+      }
+    );
+    return unsub;
+  }, []);
+
+  const classes = publicClasses.length > 0 ? publicClasses : contextClasses;
 
   const [role, setRole] = useState<UserRole>('praktikan');
   const [name, setName] = useState<string>('');
@@ -56,18 +92,22 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!name.trim()) {
+      triggerErrorVibrate();
       setErrorMessage('Nama lengkap wajib diisi.');
       return;
     }
     if (!email.trim()) {
+      triggerErrorVibrate();
       setErrorMessage('Email wajib diisi.');
       return;
     }
     if (password.length < 6) {
+      triggerErrorVibrate();
       setErrorMessage('Password minimal 6 karakter.');
       return;
     }
     if (!className) {
+      triggerErrorVibrate();
       setErrorMessage('Kelas harus dipilih dari daftar yang tersedia.');
       return;
     }
@@ -88,6 +128,7 @@ export default function RegisterScreen() {
       else if (normalizedRole === 'asprak') router.replace('/asprak');
       else router.replace('/praktikan');
     } catch (err) {
+      triggerErrorVibrate();
       setErrorMessage(
         err instanceof Error ? err.message : 'Gagal mendaftarkan akun.'
       );
@@ -292,7 +333,7 @@ export default function RegisterScreen() {
                     {className ? 'Ganti' : 'Pilih'}
                   </Text>
                 </Pressable>
-                {classes.length === 0 ? (
+                {!classesLoading && classes.length === 0 ? (
                   <Text style={[styles.classWarning, { color: colors.warningInk }]}>
                     Belum ada kelas. Hubungi asisten.
                   </Text>

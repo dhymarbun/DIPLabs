@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
@@ -74,7 +74,7 @@ export default function PraktikanTagihanScreen() {
 
   if (!authUser || authUser.role !== 'praktikan') {
     return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+      <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
         <View style={styles.guardWrap}>
           <StateView
             kind="unauthorized"
@@ -89,12 +89,16 @@ export default function PraktikanTagihanScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView edges={['top']} style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
+          <Text style={[styles.pageTitle, { color: colors.ink }]}>
+            Tagihan Denda
+          </Text>
+
           {/* Summary Banner */}
           <View style={[styles.summaryCard, { backgroundColor: colors.yellow }]}>
             <View style={styles.summaryTopRow}>
@@ -148,7 +152,7 @@ export default function PraktikanTagihanScreen() {
                   style={[
                     styles.filterChip,
                     {
-                      backgroundColor: active ? colors.yellow : colors.card,
+                      backgroundColor: active ? colors.yellowSoft : colors.card,
                       borderColor: active ? colors.yellow : colors.border,
                     },
                   ]}
@@ -156,7 +160,7 @@ export default function PraktikanTagihanScreen() {
                   <Text
                     style={[
                       styles.filterChipText,
-                      { color: active ? colors.yellowInk : colors.ink },
+                      { color: active ? colors.yellowSoftInk : colors.muted },
                       active && styles.filterChipTextActive,
                     ]}
                   >
@@ -228,6 +232,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   container: { width: '100%', maxWidth: 640, gap: 14 },
+  pageTitle: { fontSize: 24, fontWeight: '700' },
+  pageSubtitle: { fontSize: 13, marginTop: 3 },
   summaryCard: { borderRadius: radius.xl, padding: 20, gap: 14 },
   summaryTopRow: {
     flexDirection: 'row',

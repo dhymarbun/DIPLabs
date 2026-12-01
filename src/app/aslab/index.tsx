@@ -1,8 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,9 +17,10 @@ import { useLaboratoryManagement } from '../../context/LaboratoryManagementConte
 import { isAslab } from '../../services/sprint4/role';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { ThemeToggleButton } from '../../components/shared/ThemeToggleButton';
 import { useTheme } from '../../context/ThemeContext';
-import { formatRupiah, radius, ThemeColors } from '../../theme/tokens';
+import { formatRupiah, pressedFeedback, radius, ThemeColors } from '../../theme/tokens';
 
 export default function AslabHomeScreen() {
   const router = useRouter();
@@ -32,7 +32,10 @@ export default function AslabHomeScreen() {
   const { sessions } = useAttendance();
   const { myInvoices } = useBilling();
 
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+
   const performLogout = async () => {
+    setLogoutConfirmOpen(false);
     try {
       await logout();
       router.replace('/auth/login');
@@ -44,18 +47,7 @@ export default function AslabHomeScreen() {
     }
   };
 
-  const handleLogout = () => {
-    if (Platform.OS === 'web') {
-      if (typeof window === 'undefined' || window.confirm('Keluar dari akun Aslab?')) {
-        void performLogout();
-      }
-      return;
-    }
-    Alert.alert('Keluar dari akun?', 'Anda perlu masuk kembali untuk mengelola laboratorium.', [
-      { text: 'Batal', style: 'cancel' },
-      { text: 'Keluar', style: 'destructive', onPress: () => void performLogout() },
-    ]);
-  };
+  const handleLogout = () => setLogoutConfirmOpen(true);
 
   const metrics = useMemo(() => {
     const praktikanIds = new Set<string>();
@@ -132,9 +124,11 @@ export default function AslabHomeScreen() {
                 accessibilityLabel="Logo DIPLabs"
               />
               <View style={{ flex: 1 }}>
-                <Text style={styles.pageTitle}>Beranda Aslab</Text>
-                <Text style={styles.subtitle}>
-                  {authUser.name} · Asisten Laboratorium
+                <Text numberOfLines={1} style={styles.pageTitle}>
+                  {authUser.name}
+                </Text>
+                <Text numberOfLines={1} style={styles.subtitle}>
+                  Asisten Laboratorium
                 </Text>
               </View>
             </View>
@@ -166,56 +160,149 @@ export default function AslabHomeScreen() {
             />
           </View>
 
-          <View style={styles.navGrid}>
+          {/* 2-Column Bento Cards (matching Praktikan Beranda) */}
+          <View style={styles.bentoRow}>
             <Pressable
-              onPress={() => router.push('/aslab/laboratorium')}
+              onPress={() => router.push('/aslab/dashboard')}
               style={({ pressed }) => [
-                styles.navCard,
-                { backgroundColor: colors.yellowSoft },
-                pressed && styles.pressed,
+                styles.bentoCard,
+                {
+                  backgroundColor:
+                    metrics.unpaidCount > 0 ? colors.rose : colors.sage,
+                  borderColor: pressed
+                    ? colors.yellow
+                    : metrics.unpaidCount > 0
+                      ? colors.danger
+                      : colors.border,
+                },
+                pressed && pressedFeedback,
               ]}
             >
-              <Text style={styles.navTitle}>Kelola Laboratorium</Text>
-              <Text style={styles.navDesc}>
-                CRUD lab, grace period, denda, distribusi & bulk insert.
-              </Text>
+              <View style={styles.bentoTop}>
+                <Image
+                  source={require('../../../assets/icons/file-card.png')}
+                  resizeMode="contain"
+                  style={[
+                    styles.bentoIcon,
+                    {
+                      tintColor:
+                        metrics.unpaidCount > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.bentoPill,
+                    {
+                      backgroundColor:
+                        metrics.unpaidCount > 0
+                          ? colors.dangerBg
+                          : colors.success,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.bentoPillText,
+                      {
+                        color:
+                          metrics.unpaidCount > 0
+                            ? colors.dangerInk
+                            : colors.successInk,
+                      },
+                    ]}
+                  >
+                    {metrics.unpaidCount > 0
+                      ? `${metrics.unpaidCount} aktif`
+                      : 'Aman'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.bentoBody}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoTitle,
+                    {
+                      color:
+                        metrics.unpaidCount > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                >
+                  Tagihan Denda
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.bentoValue,
+                    {
+                      color:
+                        metrics.unpaidCount > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                >
+                  {`${metrics.unpaidCount} menunggu`}
+                </Text>
+                <Text
+                  style={[
+                    styles.bentoSub,
+                    {
+                      color:
+                        metrics.unpaidCount > 0
+                          ? colors.roseInk
+                          : colors.sageInk,
+                    },
+                  ]}
+                >
+                  Keuangan →
+                </Text>
+              </View>
             </Pressable>
 
             <Pressable
               onPress={() => router.push('/aslab/dashboard')}
               style={({ pressed }) => [
-                styles.navCard,
-                { backgroundColor: colors.lavender },
-                pressed && styles.pressed,
+                styles.bentoCard,
+                {
+                  backgroundColor: colors.lavender,
+                  borderColor: pressed ? colors.yellow : colors.border,
+                },
+                pressed && pressedFeedback,
               ]}
             >
-              <Text style={styles.navTitle}>Dashboard & Keuangan</Text>
-              <Text style={styles.navDesc}>
-                Filter hari/minggu/bulan, riwayat kegiatan & denda ({formatRupiah(metrics.paidTotal)}).
-              </Text>
-            </Pressable>
+              <View style={styles.bentoTop}>
+                <Image
+                  source={require('../../../assets/icons/history-card.png')}
+                  resizeMode="contain"
+                  style={[styles.bentoIcon, { tintColor: colors.lavenderInk }]}
+                />
+              </View>
 
-            <Pressable
-              onPress={() => router.push('/maps')}
-              style={({ pressed }) => [
-                styles.navCard,
-                { backgroundColor: colors.sage },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.navTitle}>Peta Laboratorium</Text>
-              <Text style={styles.navDesc}>
-                Pantau persebaran titik koordinat & aktivitas laboratorium.
-              </Text>
+              <View style={styles.bentoBody}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.bentoTitle, { color: colors.lavenderInk }]}
+                >
+                  Total Masuk
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.bentoValue, { color: colors.lavenderInk }]}
+                >
+                  {formatRupiah(metrics.paidTotal)}
+                </Text>
+                <Text style={[styles.bentoSub, { color: colors.lavenderInk }]}>
+                  Dashboard →
+                </Text>
+              </View>
             </Pressable>
-
-            <View style={[styles.navCard, { backgroundColor: colors.rose }]}>
-              <Text style={styles.navTitle}>Status Tagihan Denda</Text>
-              <Text style={styles.navDesc}>
-                {metrics.unpaidCount} tagihan menunggu pembayaran · Total masuk{' '}
-                {formatRupiah(metrics.paidTotal)}.
-              </Text>
-            </View>
           </View>
 
           <View style={styles.sectionHeader}>
@@ -298,6 +385,16 @@ export default function AslabHomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      <ConfirmActionModal
+        visible={logoutConfirmOpen}
+        title="Keluar dari akun?"
+        description="Anda perlu masuk kembali untuk mengelola laboratorium."
+        confirmLabel="Keluar"
+        confirmTone="danger"
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={performLogout}
+      />
     </SafeAreaView>
   );
 }
@@ -313,14 +410,14 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   pageTitle: { fontSize: 22, fontWeight: '700', color: colors.ink },
   subtitle: { fontSize: 12, color: colors.muted, marginTop: 2 },
   logoutBtn: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.danger,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
   },
-  logoutText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  logoutText: { fontSize: 12, fontWeight: '700', color: colors.dangerInk },
   heroBanner: {
     backgroundColor: colors.yellow,
     borderRadius: radius.xl,
@@ -331,18 +428,57 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   heroTitle: { fontSize: 18, fontWeight: '700', color: colors.yellowInk },
   heroSub: { fontSize: 13, color: colors.yellowInk, lineHeight: 19 },
-  navGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  navCard: {
-    width: '48%',
-    minHeight: 126,
+  bentoRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  bentoCard: {
+    flex: 1,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 6,
+    padding: 18,
+    gap: 14,
   },
-  navTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  navDesc: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+  bentoTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bentoIcon: {
+    width: 24,
+    height: 24,
+  },
+  bentoPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  bentoPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  bentoBody: {
+    gap: 4,
+  },
+  bentoTitle: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    opacity: 0.85,
+  },
+  bentoValue: {
+    fontSize: 22,
+    lineHeight: 27,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginTop: 2,
+  },
+  bentoSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    opacity: 0.85,
+  },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

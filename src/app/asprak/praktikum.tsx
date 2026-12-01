@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
@@ -8,7 +9,10 @@ import { normalizeClassName } from '../../utils/classNames';
 import { Laboratory } from '../../types/notification';
 import { requestLocation } from '../../services/location';
 import { StateView } from '../../components/shared/StateView';
-import { colors } from '../../theme/tokens';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
+import { useTheme } from '../../context/ThemeContext';
+import { isStaffRole } from '../../services/sprint4/role';
+import { pressedFeedback, ThemeColors, triggerErrorVibrate } from '../../theme/tokens';
 
 type TabKey = 'sessions' | 'classes' | 'participants' | 'laboratories';
 type FeedbackTone = 'error' | 'success' | 'info';
@@ -71,16 +75,18 @@ function shiftTime(value: string, offsetMinutes: number): string {
 export default function ManagePracticumScreen() {
   const router = useRouter();
   const { authUser } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  if (!authUser || authUser.role !== 'aslab') {
+  if (!authUser || !isStaffRole(authUser.role)) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
         <StateView
           kind="unauthorized"
-          title="Akses Khusus Aslab"
-          message="Asprak tidak memiliki akses untuk mengubah konfigurasi global laboratorium maupun distribusi praktikan dan asprak. Kelola operasional sesi dari dashboard Asprak."
-          actionLabel="Kembali ke Dashboard Asprak"
-          onAction={() => router.replace('/asprak')}
+          title="Akses Khusus Asprak & Aslab"
+          message="Halaman pengelolaan praktikum hanya dapat diakses oleh akun Asprak atau Aslab."
+          actionLabel="Kembali"
+          onAction={() => router.replace('/')}
         />
       </SafeAreaView>
     );
@@ -93,6 +99,9 @@ function ManagePracticumContent() {
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
   const { authUser } = useAuth();
+  const { colors, setBottomNavHidden } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const isAslabUser = authUser?.role === 'aslab';
   const {
     sessions, classes, participants, students, addSession, updateSession,
     deleteSession, addClass, deleteClass, addParticipant, removeParticipant,
@@ -101,12 +110,39 @@ function ManagePracticumContent() {
   } = useAttendance();
 
   const [activeTab, setActiveTab] = useState<TabKey>('sessions');
+  const [formMode, setFormMode] = useState<'session' | 'class' | 'participant' | null>(null);
+
+  useEffect(() => {
+    setBottomNavHidden(formMode !== null);
+    return () => setBottomNavHidden(false);
+  }, [formMode, setBottomNavHidden]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || formMode === null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (formMode === 'session') resetSessionForm();
+      clearAllFeedback();
+      setFormMode(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [formMode]);
   const [busy, setBusy] = useState<boolean>(false);
+  const [pendingDelete, setPendingDelete] = useState<
+    | { kind: 'session'; id: string }
+    | { kind: 'class'; item: PracticumClass }
+    | { kind: 'participant'; id: string }
+    | { kind: 'laboratory'; id: string }
+    | null
+  >(null);
   const [feedbackByTab, setFeedbackByTab] = useState<Record<TabKey, FeedbackEntry | null>>({
     sessions: null, classes: null, participants: null, laboratories: null,
   });
 
   const showFeedback = (tab: TabKey, message: string, tone: FeedbackTone = 'error') => {
+    if (tone === 'error') {
+      triggerErrorVibrate();
+    }
     setFeedbackByTab((prev) => ({ ...prev, [tab]: { message, tone } }));
   };
 
@@ -120,6 +156,7 @@ function ManagePracticumContent() {
 
   const handleTabChange = (tab: TabKey) => {
     clearAllFeedback();
+    setFormMode(null);
     setActiveTab(tab);
   };
 
@@ -322,7 +359,8 @@ function ManagePracticumContent() {
     setEndTime(s.endTime);
     setRoom(s.room ?? '');
     setSelectedLabId(s.labId ?? laboratories.find((lab) => lab.room === s.room)?.id ?? null);
-    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    clearFeedback('sessions');
+    setFormMode('session');
   };
 
   const handleSaveSession = async () => {
@@ -387,6 +425,7 @@ function ManagePracticumContent() {
         showFeedback('sessions', 'Sesi baru berhasil ditambahkan.', 'success');
       }
       resetSessionForm();
+      setFormMode(null);
     } catch (err) {
       showFeedback('sessions', err instanceof Error ? err.message : 'Gagal menyimpan data sesi.');
     } finally { setBusy(false); }
@@ -414,6 +453,7 @@ function ManagePracticumContent() {
     try {
       await addClass({ name: normalizedClassName, assistantIds: authUser ? [authUser.uid] : [] });
       setNewClassName('');
+      setFormMode(null);
       showFeedback('classes', 'Kelas baru berhasil ditambahkan.', 'success');
     } catch (err) {
       showFeedback('classes', err instanceof Error ? err.message : 'Gagal menambahkan kelas.');
@@ -461,6 +501,7 @@ function ManagePracticumContent() {
       await addParticipant({ classId: selectedParticipantClass.name, studentId: account.id, studentName: resolvedName, nim });
       setStudentNameInput('');
       setStudentNimInput('');
+      setFormMode(null);
       showFeedback('participants', 'Peserta berhasil ditambahkan ke kelas.', 'success');
     } catch (err) {
       showFeedback('participants', err instanceof Error ? err.message : 'Gagal menambahkan peserta.');
@@ -469,200 +510,302 @@ function ManagePracticumContent() {
 
   const registeredStudentsHint = useMemo(() => students.filter((s) => (s.nim ?? '').trim().length > 0).slice(0, 8), [students]);
 
+  const closeForm = () => {
+    if (formMode === 'session') resetSessionForm();
+    clearAllFeedback();
+    setFormMode(null);
+  };
+
+  const formTitle =
+    formMode === 'session'
+      ? editingSessionId
+        ? 'Edit Sesi'
+        : 'Tambah Sesi'
+      : formMode === 'class'
+        ? 'Tambah Kelas'
+        : 'Tambah Peserta';
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView ref={scrollViewRef} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.container}>
-          <View style={styles.tabsRow}>
-            <Pressable onPress={() => handleTabChange('sessions')} style={[styles.tabBtn, activeTab === 'sessions' && styles.tabBtnActive]}>
-              <Text style={[styles.tabText, activeTab === 'sessions' && styles.tabTextActive]}>Jadwal & Sesi ({sessions.length})</Text>
-            </Pressable>
-            <Pressable onPress={() => handleTabChange('classes')} style={[styles.tabBtn, activeTab === 'classes' && styles.tabBtnActive]}>
-              <Text style={[styles.tabText, activeTab === 'classes' && styles.tabTextActive]}>Kelas ({classes.length})</Text>
-            </Pressable>
-            <Pressable onPress={() => handleTabChange('participants')} style={[styles.tabBtn, activeTab === 'participants' && styles.tabBtnActive]}>
-              <Text style={[styles.tabText, activeTab === 'participants' && styles.tabTextActive]}>Peserta ({participants.length})</Text>
-            </Pressable>
-            <Pressable onPress={() => handleTabChange('laboratories')} style={[styles.tabBtn, activeTab === 'laboratories' && styles.tabBtnActive]}>
-              <Text style={[styles.tabText, activeTab === 'laboratories' && styles.tabTextActive]}>Laboratorium</Text>
-            </Pressable>
-          </View>
-
-          {activeTab === 'sessions' ? (
+          {formMode !== null ? (
             <>
-              {feedbackByTab.sessions ? (
-                <View style={[styles.feedbackBox, feedbackByTab.sessions.tone === 'error' && styles.feedbackErrorBox]}>
-                  <Text style={[styles.feedbackText, feedbackByTab.sessions.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.sessions.message}</Text>
-                </View>
-              ) : null}
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>{editingSessionId ? 'Ubah Sesi Praktikum' : 'Tambah Sesi Baru'}</Text>
-                <Text style={styles.label}>Nama Modul / Praktikum<Text style={styles.requiredMark}> *</Text></Text>
-                <TextInput value={practicalName} onChangeText={setPracticalName} placeholder="Contoh: Modul 3: Segmentasi Citra" placeholderTextColor="#94A3B8" style={styles.input} />
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>Kelas<Text style={styles.requiredMark}> *</Text></Text>
-                    <Pressable onPress={() => setClassPickerTarget('session')} style={styles.classSelect}>
-                      <Text style={[styles.classSelectText, !selectedClass && styles.classSelectPlaceholder]}>{selectedClass?.name ?? 'Pilih kelas'}</Text>
-                      <Text style={styles.classSelectAction}>{selectedClass ? 'Ganti' : 'Pilih'}</Text>
-                    </Pressable>
-                    {classes.length === 0 ? <Text style={styles.classWarning}>Belum ada kelas. Tambahkan kelas di tab Kelas.</Text> : editingSessionId && className && !selectedClass ? <Text style={styles.classError}>Kelas sesi ini tidak lagi tersedia. Pilih kelas lain.</Text> : null}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>Tanggal<Text style={styles.requiredMark}> *</Text></Text>
-                    <Pressable onPress={openDatePicker} style={styles.classSelect}>
-                      <Text style={[styles.classSelectText, !date && styles.classSelectPlaceholder]}>{date || 'Pilih tanggal'}</Text>
-                      <Text style={styles.classSelectAction}>Pilih</Text>
-                    </Pressable>
-                  </View>
-                </View>
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>Jam Mulai<Text style={styles.requiredMark}> *</Text></Text>
-                    <Pressable onPress={() => openTimePicker('start')} style={styles.classSelect}>
-                      <Text style={[styles.classSelectText, !startTime && styles.classSelectPlaceholder]}>{startTime || '08:00'}</Text>
-                      <Text style={styles.classSelectAction}>Pilih</Text>
-                    </Pressable>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>Jam Selesai<Text style={styles.requiredMark}> *</Text></Text>
-                    <Pressable onPress={() => openTimePicker('end')} style={styles.classSelect}>
-                      <Text style={[styles.classSelectText, !endTime && styles.classSelectPlaceholder]}>{endTime || '10:00'}</Text>
-                      <Text style={styles.classSelectAction}>Pilih</Text>
-                    </Pressable>
-                  </View>
-                </View>
-                <Text style={styles.label}>Ruangan<Text style={styles.requiredMark}> *</Text></Text>
-                <TextInput value={room} onChangeText={setRoom} placeholder="Lab Dasar 2" placeholderTextColor="#94A3B8" style={styles.input} />
-                <Text style={styles.label}>Laboratorium<Text style={styles.requiredMark}> *</Text></Text>
-                <Pressable onPress={() => setClassPickerTarget('laboratory')} style={styles.classSelect}>
-                  <Text style={[styles.classSelectText, !selectedLab && styles.classSelectPlaceholder]}>{selectedLab?.name ?? 'Pilih laboratorium'}</Text>
-                  <Text style={styles.classSelectAction}>{selectedLab ? 'Ganti' : 'Pilih'}</Text>
+              <View style={styles.formHeaderRow}>
+                <Pressable onPress={closeForm} hitSlop={8} style={({ pressed }) => [styles.formBackCircle, pressed && pressedFeedback]}>
+                  <Text style={styles.formBackChevron}>‹</Text>
                 </Pressable>
-                {laboratories.length === 0 ? <Text style={styles.classWarning}>Belum ada laboratorium. Tambahkan laboratorium di tab Laboratorium.</Text> : null}
-                <View style={styles.formActionRow}>
-                  {editingSessionId ? <Pressable onPress={resetSessionForm} style={styles.secondaryBtn}><Text style={styles.secondaryBtnText}>Batal</Text></Pressable> : null}
-                  <Pressable onPress={handleSaveSession} disabled={busy} style={[styles.primaryBtn, { flex: 1 }]}>
-                    {busy ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.primaryBtnText}>{editingSessionId ? 'Simpan Perubahan' : 'Tambah Sesi'}</Text>}
-                  </Pressable>
-                </View>
+                <Text style={styles.pageTitle}>{formTitle}</Text>
               </View>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Daftar Sesi</Text>
-                {sessions.length === 0 ? <Text style={styles.emptyText}>Belum ada sesi terdaftar.</Text> : (
-                  <View style={styles.itemList}>{sessions.map((s) => (
-                    <View key={s.id} style={styles.itemRow}>
+
+              {formMode === 'session' ? (
+                <>
+                  {feedbackByTab.sessions ? (
+                    <View style={[styles.feedbackBox, feedbackByTab.sessions.tone === 'error' && styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, feedbackByTab.sessions.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.sessions.message}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Informasi Sesi</Text>
+                    <Text style={styles.label}>Nama Modul / Praktikum<Text style={styles.requiredMark}> *</Text></Text>
+                    <TextInput value={practicalName} onChangeText={setPracticalName} placeholder="Contoh: Modul 3: Segmentasi Citra" placeholderTextColor={colors.muted} style={styles.input} />
+                    <View style={styles.row}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.itemTitle}>{s.practicalName}</Text>
-                        <Text style={styles.itemSub}>{s.className} \u2022 {s.date} ({s.startTime}\u2013{s.endTime})</Text>
-                      </View>
-                      <View style={styles.itemActions}>
-                        <Pressable onPress={() => handleEditSession(s)} style={styles.editBadge}><Text style={styles.editBadgeText}>Ubah</Text></Pressable>
-                        <Pressable onPress={() => handleDeleteSession(s.id)} style={styles.deleteBadge}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
-                      </View>
-                    </View>
-                  ))}</View>
-                )}
-              </View>
-            </>
-          ) : null}
-
-          {activeTab === 'classes' ? (
-            <>
-              {feedbackByTab.classes ? (
-                <View style={[styles.feedbackBox, feedbackByTab.classes.tone === 'error' && styles.feedbackErrorBox]}>
-                  <Text style={[styles.feedbackText, feedbackByTab.classes.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.classes.message}</Text>
-                </View>
-              ) : null}
-              {mergingClasses ? <View style={styles.feedbackBox}><Text style={styles.feedbackText}>Merapikan kelas duplikat...</Text></View> : null}
-              {classMergeError ? (
-                <View style={[styles.feedbackBox, styles.feedbackErrorBox]}>
-                  <Text style={[styles.feedbackText, styles.feedbackErrorText]}>{classMergeError}</Text>
-                  <Pressable onPress={handleRetryMergeClasses} disabled={busy || mergingClasses} style={[styles.primaryBtn, { marginTop: 8 }]}><Text style={styles.primaryBtnText}>Coba Lagi</Text></Pressable>
-                </View>
-              ) : null}
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Tambah Kelas Praktikum</Text>
-                <Text style={styles.label}>Nama Kelas<Text style={styles.requiredMark}> *</Text></Text>
-                <TextInput value={newClassName} onChangeText={setNewClassName} placeholder="Contoh: K-03" placeholderTextColor="#94A3B8" style={styles.input} />
-                <Pressable onPress={handleAddClass} disabled={busy || mergingClasses} style={styles.primaryBtn}><Text style={styles.primaryBtnText}>Tambah Kelas</Text></Pressable>
-              </View>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Daftar Kelas</Text>
-                {classes.length === 0 ? <Text style={styles.emptyText}>Belum ada data kelas.</Text> : (
-                  <View style={styles.itemList}>{classes.map((c) => (
-                    <View key={c.id} style={styles.itemRow}>
-                      <Text style={styles.itemTitle}>Kelas {c.name}</Text>
-                      <Pressable onPress={() => handleDeleteClass(c)} style={styles.deleteBadge}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
-                    </View>
-                  ))}</View>
-                )}
-              </View>
-            </>
-          ) : null}
-
-          {activeTab === 'participants' ? (
-            <>
-              {feedbackByTab.participants ? (
-                <View style={[styles.feedbackBox, feedbackByTab.participants.tone === 'error' && styles.feedbackErrorBox]}>
-                  <Text style={[styles.feedbackText, feedbackByTab.participants.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.participants.message}</Text>
-                </View>
-              ) : null}
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Tambah Peserta Kelas</Text>
-                {registeredStudentsHint.length > 0 ? (
-                  <View style={styles.studentQuickPick}>
-                    <Text style={styles.quickPickLabel}>Pilih dari akun praktikan terdaftar:</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickPickRow}>
-                      {registeredStudentsHint.map((std) => (
-                        <Pressable key={std.id} onPress={() => {
-                          setStudentNameInput(std.name);
-                          setStudentNimInput(std.nim ?? '');
-                          const studentClassName = std.className;
-                          if (studentClassName) {
-                            const matchedClass = classes.find((c) => normalizeClassName(c.name) === normalizeClassName(studentClassName));
-                            if (matchedClass) setSelectedClassId(matchedClass.name);
-                            else showFeedback('participants', `Kelas ${studentClassName} milik ${std.name} belum terdaftar. Pilih kelas yang tersedia.`);
-                          }
-                        }} style={styles.quickPickChip}>
-                          <Text style={styles.quickPickChipText}>{std.name} ({std.nim ?? std.id.slice(0, 6)})</Text>
+                        <Text style={styles.label}>Kelas<Text style={styles.requiredMark}> *</Text></Text>
+                        <Pressable onPress={() => setClassPickerTarget('session')} style={styles.classSelect}>
+                          <Text style={[styles.classSelectText, !selectedClass && styles.classSelectPlaceholder]}>{selectedClass?.name ?? 'Pilih kelas'}</Text>
+                          <Text style={styles.classSelectAction}>{selectedClass ? 'Ganti' : 'Pilih'}</Text>
                         </Pressable>
-                      ))}
-                    </ScrollView>
-                  </View>
-                ) : null}
-                <Text style={styles.label}>Kelas<Text style={styles.requiredMark}> *</Text></Text>
-                <Pressable onPress={() => setClassPickerTarget('participant')} style={styles.classSelect}>
-                  <Text style={[styles.classSelectText, !selectedParticipantClass && styles.classSelectPlaceholder]}>{selectedParticipantClass?.name ?? 'Pilih kelas'}</Text>
-                  <Text style={styles.classSelectAction}>{selectedParticipantClass ? 'Ganti' : 'Pilih'}</Text>
-                </Pressable>
-                {classes.length === 0 ? <Text style={styles.classWarning}>Belum ada kelas. Tambahkan kelas di tab Kelas.</Text> : null}
-                <Text style={styles.label}>Nama Praktikan</Text>
-                <TextInput value={studentNameInput} onChangeText={setStudentNameInput} placeholder="Nama lengkap praktikan" placeholderTextColor="#94A3B8" style={styles.input} />
-                <Text style={styles.label}>NIM<Text style={styles.requiredMark}> *</Text></Text>
-                <TextInput value={studentNimInput} onChangeText={setStudentNimInput} placeholder="13523005" placeholderTextColor="#94A3B8" keyboardType="number-pad" maxLength={12} style={styles.input} />
-                <Text style={styles.inputHint}>NIM harus terdaftar sebagai akun praktikan.</Text>
-                <Pressable onPress={handleAddParticipant} disabled={busy || classes.length === 0} style={styles.primaryBtn}><Text style={styles.primaryBtnText}>Simpan Peserta</Text></Pressable>
-              </View>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Daftar Peserta Terdaftar</Text>
-                {participants.length === 0 ? <Text style={styles.emptyText}>Belum ada peserta kelas.</Text> : (
-                  <View style={styles.itemList}>{participants.map((p) => {
-                    const docId = `${p.classId}_${p.studentId}`;
-                    return (
-                      <View key={docId} style={styles.itemRow}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.itemTitle}>{p.studentName}</Text>
-                          <Text style={styles.itemSub}>Kelas {p.classId} \u2022 NIM {p.nim ?? '-'}</Text>
-                        </View>
-                        <Pressable onPress={() => removeParticipant(docId)} style={styles.deleteBadge}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
+                        {classes.length === 0 ? <Text style={styles.classWarning}>Belum ada kelas. Tambahkan kelas di tab Kelas.</Text> : editingSessionId && className && !selectedClass ? <Text style={styles.classError}>Kelas sesi ini tidak lagi tersedia. Pilih kelas lain.</Text> : null}
                       </View>
-                    );
-                  })}</View>
-                )}
-              </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>Tanggal<Text style={styles.requiredMark}> *</Text></Text>
+                        <Pressable onPress={openDatePicker} style={styles.classSelect}>
+                          <Text style={[styles.classSelectText, !date && styles.classSelectPlaceholder]}>{date || 'Pilih tanggal'}</Text>
+                          <Text style={styles.classSelectAction}>Pilih</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                    <View style={styles.row}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>Jam Mulai<Text style={styles.requiredMark}> *</Text></Text>
+                        <Pressable onPress={() => openTimePicker('start')} style={styles.classSelect}>
+                          <Text style={[styles.classSelectText, !startTime && styles.classSelectPlaceholder]}>{startTime || '08:00'}</Text>
+                          <Text style={styles.classSelectAction}>Pilih</Text>
+                        </Pressable>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>Jam Selesai<Text style={styles.requiredMark}> *</Text></Text>
+                        <Pressable onPress={() => openTimePicker('end')} style={styles.classSelect}>
+                          <Text style={[styles.classSelectText, !endTime && styles.classSelectPlaceholder]}>{endTime || '10:00'}</Text>
+                          <Text style={styles.classSelectAction}>Pilih</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                    <Text style={styles.label}>Ruangan<Text style={styles.requiredMark}> *</Text></Text>
+                    <TextInput value={room} onChangeText={setRoom} placeholder="Lab Dasar 2" placeholderTextColor={colors.muted} style={styles.input} />
+                    <Text style={styles.label}>Laboratorium<Text style={styles.requiredMark}> *</Text></Text>
+                    <Pressable onPress={() => setClassPickerTarget('laboratory')} style={styles.classSelect}>
+                      <Text style={[styles.classSelectText, !selectedLab && styles.classSelectPlaceholder]}>{selectedLab?.name ?? 'Pilih laboratorium'}</Text>
+                      <Text style={styles.classSelectAction}>{selectedLab ? 'Ganti' : 'Pilih'}</Text>
+                    </Pressable>
+                    {laboratories.length === 0 ? <Text style={styles.classWarning}>Belum ada laboratorium tersedia.</Text> : null}
+                    <Pressable onPress={handleSaveSession} disabled={busy} style={({ pressed }) => [styles.primaryBtn, (pressed || busy) && pressedFeedback]}>
+                      {busy ? <ActivityIndicator color={colors.yellowInk} size="small" /> : <Text style={styles.primaryBtnText}>{editingSessionId ? 'Simpan Perubahan' : 'Simpan Sesi'}</Text>}
+                    </Pressable>
+                    <Pressable onPress={closeForm} style={({ pressed }) => [styles.secondaryBtn, pressed && pressedFeedback]}>
+                      <Text style={styles.secondaryBtnText}>Batal</Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : null}
+
+              {formMode === 'class' ? (
+                <>
+                  {feedbackByTab.classes ? (
+                    <View style={[styles.feedbackBox, feedbackByTab.classes.tone === 'error' && styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, feedbackByTab.classes.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.classes.message}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Informasi Kelas</Text>
+                    <Text style={styles.label}>Nama Kelas<Text style={styles.requiredMark}> *</Text></Text>
+                    <TextInput value={newClassName} onChangeText={setNewClassName} placeholder="Contoh: K-03" placeholderTextColor={colors.muted} style={styles.input} />
+                    <Pressable onPress={handleAddClass} disabled={busy || mergingClasses} style={({ pressed }) => [styles.primaryBtn, (pressed || busy || mergingClasses) && pressedFeedback]}>
+                      {busy ? <ActivityIndicator color={colors.yellowInk} size="small" /> : <Text style={styles.primaryBtnText}>Simpan Kelas</Text>}
+                    </Pressable>
+                    <Pressable onPress={closeForm} style={({ pressed }) => [styles.secondaryBtn, pressed && pressedFeedback]}>
+                      <Text style={styles.secondaryBtnText}>Batal</Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : null}
+
+              {formMode === 'participant' ? (
+                <>
+                  {feedbackByTab.participants ? (
+                    <View style={[styles.feedbackBox, feedbackByTab.participants.tone === 'error' && styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, feedbackByTab.participants.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.participants.message}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Informasi Peserta</Text>
+                    {registeredStudentsHint.length > 0 ? (
+                      <View style={styles.studentQuickPick}>
+                        <Text style={styles.quickPickLabel}>Pilih dari akun praktikan terdaftar:</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickPickRow}>
+                          {registeredStudentsHint.map((std) => (
+                            <Pressable key={std.id} onPress={() => {
+                              setStudentNameInput(std.name);
+                              setStudentNimInput(std.nim ?? '');
+                              const studentClassName = std.className;
+                              if (studentClassName) {
+                                const matchedClass = classes.find((c) => normalizeClassName(c.name) === normalizeClassName(studentClassName));
+                                if (matchedClass) setSelectedClassId(matchedClass.name);
+                                else showFeedback('participants', `Kelas ${studentClassName} milik ${std.name} belum terdaftar. Pilih kelas yang tersedia.`);
+                              }
+                            }} style={styles.quickPickChip}>
+                              <Text style={styles.quickPickChipText}>{std.name} ({std.nim ?? std.id.slice(0, 6)})</Text>
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    ) : null}
+                    <Text style={styles.label}>Kelas<Text style={styles.requiredMark}> *</Text></Text>
+                    <Pressable onPress={() => setClassPickerTarget('participant')} style={styles.classSelect}>
+                      <Text style={[styles.classSelectText, !selectedParticipantClass && styles.classSelectPlaceholder]}>{selectedParticipantClass?.name ?? 'Pilih kelas'}</Text>
+                      <Text style={styles.classSelectAction}>{selectedParticipantClass ? 'Ganti' : 'Pilih'}</Text>
+                    </Pressable>
+                    {classes.length === 0 ? <Text style={styles.classWarning}>Belum ada kelas. Tambahkan kelas di tab Kelas.</Text> : null}
+                    <Text style={styles.label}>Nama Praktikan</Text>
+                    <TextInput value={studentNameInput} onChangeText={setStudentNameInput} placeholder="Nama lengkap praktikan" placeholderTextColor={colors.muted} style={styles.input} />
+                    <Text style={styles.label}>NIM<Text style={styles.requiredMark}> *</Text></Text>
+                    <TextInput value={studentNimInput} onChangeText={setStudentNimInput} placeholder="13523005" placeholderTextColor={colors.muted} keyboardType="number-pad" maxLength={12} style={styles.input} />
+                    <Text style={styles.inputHint}>NIM harus terdaftar sebagai akun praktikan.</Text>
+                    <Pressable onPress={handleAddParticipant} disabled={busy || classes.length === 0} style={({ pressed }) => [styles.primaryBtn, (pressed || busy || classes.length === 0) && pressedFeedback]}>
+                      {busy ? <ActivityIndicator color={colors.yellowInk} size="small" /> : <Text style={styles.primaryBtnText}>Simpan Peserta</Text>}
+                    </Pressable>
+                    <Pressable onPress={closeForm} style={({ pressed }) => [styles.secondaryBtn, pressed && pressedFeedback]}>
+                      <Text style={styles.secondaryBtnText}>Batal</Text>
+                    </Pressable>
+                  </View>
+                </>
+              ) : null}
             </>
-          ) : null}
+          ) : (
+            <>
+              <Text style={styles.pageTitle}>Kelola Praktikum</Text>
+              <View style={styles.tabsRow}>
+                <Pressable onPress={() => handleTabChange('sessions')} style={({ pressed }) => [styles.tabBtn, activeTab === 'sessions' && styles.tabBtnActive, pressed && pressedFeedback]}>
+                  <Text style={[styles.tabText, activeTab === 'sessions' && styles.tabTextActive]}>Sesi ({sessions.length})</Text>
+                </Pressable>
+                <Pressable onPress={() => handleTabChange('classes')} style={({ pressed }) => [styles.tabBtn, activeTab === 'classes' && styles.tabBtnActive, pressed && pressedFeedback]}>
+                  <Text style={[styles.tabText, activeTab === 'classes' && styles.tabTextActive]}>Kelas ({classes.length})</Text>
+                </Pressable>
+                <Pressable onPress={() => handleTabChange('participants')} style={({ pressed }) => [styles.tabBtn, activeTab === 'participants' && styles.tabBtnActive, pressed && pressedFeedback]}>
+                  <Text style={[styles.tabText, activeTab === 'participants' && styles.tabTextActive]}>Peserta ({participants.length})</Text>
+                </Pressable>
+                {isAslabUser ? (
+                  <Pressable onPress={() => handleTabChange('laboratories')} style={({ pressed }) => [styles.tabBtn, activeTab === 'laboratories' && styles.tabBtnActive, pressed && pressedFeedback]}>
+                    <Text style={[styles.tabText, activeTab === 'laboratories' && styles.tabTextActive]}>Lab</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {activeTab === 'sessions' ? (
+                <>
+                  {feedbackByTab.sessions ? (
+                    <View style={[styles.feedbackBox, feedbackByTab.sessions.tone === 'error' && styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, feedbackByTab.sessions.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.sessions.message}</Text>
+                    </View>
+                  ) : null}
+                  <Pressable
+                    onPress={() => {
+                      resetSessionForm();
+                      clearFeedback('sessions');
+                      setFormMode('session');
+                    }}
+                    style={({ pressed }) => [styles.primaryBtn, pressed && pressedFeedback]}
+                  >
+                    <Text style={styles.primaryBtnText}>+ Tambah Sesi</Text>
+                  </Pressable>
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Daftar Sesi ({sessions.length})</Text>
+                    {sessions.length === 0 ? <Text style={styles.emptyText}>Belum ada sesi terdaftar.</Text> : (
+                      <View style={styles.itemList}>{sessions.map((s) => (
+                        <View key={s.id} style={styles.itemRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.itemTitle}>{s.practicalName}</Text>
+                            <Text style={styles.itemSub}>{s.className} • {s.date} ({s.startTime}–{s.endTime})</Text>
+                          </View>
+                          <View style={styles.itemActions}>
+                            <Pressable onPress={() => handleEditSession(s)} style={({ pressed }) => [styles.editBadge, pressed && pressedFeedback]}><Text style={styles.editBadgeText}>Edit</Text></Pressable>
+                            <Pressable onPress={() => setPendingDelete({ kind: 'session', id: s.id })} style={({ pressed }) => [styles.deleteBadge, pressed && pressedFeedback]}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
+                          </View>
+                        </View>
+                      ))}</View>
+                    )}
+                  </View>
+                </>
+              ) : null}
+
+              {activeTab === 'classes' ? (
+                <>
+                  {feedbackByTab.classes ? (
+                    <View style={[styles.feedbackBox, feedbackByTab.classes.tone === 'error' && styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, feedbackByTab.classes.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.classes.message}</Text>
+                    </View>
+                  ) : null}
+                  {mergingClasses ? <View style={styles.feedbackBox}><Text style={styles.feedbackText}>Merapikan kelas duplikat...</Text></View> : null}
+                  {classMergeError ? (
+                    <View style={[styles.feedbackBox, styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, styles.feedbackErrorText]}>{classMergeError}</Text>
+                      <Pressable onPress={handleRetryMergeClasses} disabled={busy || mergingClasses} style={[styles.primaryBtn, { marginTop: 8 }]}><Text style={styles.primaryBtnText}>Coba Lagi</Text></Pressable>
+                    </View>
+                  ) : null}
+                  <Pressable
+                    onPress={() => {
+                      setNewClassName('');
+                      clearFeedback('classes');
+                      setFormMode('class');
+                    }}
+                    style={({ pressed }) => [styles.primaryBtn, pressed && pressedFeedback]}
+                  >
+                    <Text style={styles.primaryBtnText}>+ Tambah Kelas</Text>
+                  </Pressable>
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Daftar Kelas ({classes.length})</Text>
+                    {classes.length === 0 ? <Text style={styles.emptyText}>Belum ada data kelas.</Text> : (
+                      <View style={styles.itemList}>{classes.map((c) => (
+                        <View key={c.id} style={styles.itemRow}>
+                          <Text style={styles.itemTitle}>Kelas {c.name}</Text>
+                          <Pressable onPress={() => setPendingDelete({ kind: 'class', item: c })} style={({ pressed }) => [styles.deleteBadge, pressed && pressedFeedback]}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
+                        </View>
+                      ))}</View>
+                    )}
+                  </View>
+                </>
+              ) : null}
+
+              {activeTab === 'participants' ? (
+                <>
+                  {feedbackByTab.participants ? (
+                    <View style={[styles.feedbackBox, feedbackByTab.participants.tone === 'error' && styles.feedbackErrorBox]}>
+                      <Text style={[styles.feedbackText, feedbackByTab.participants.tone === 'error' && styles.feedbackErrorText]}>{feedbackByTab.participants.message}</Text>
+                    </View>
+                  ) : null}
+                  <Pressable
+                    onPress={() => {
+                      setStudentNameInput('');
+                      setStudentNimInput('');
+                      clearFeedback('participants');
+                      setFormMode('participant');
+                    }}
+                    style={({ pressed }) => [styles.primaryBtn, pressed && pressedFeedback]}
+                  >
+                    <Text style={styles.primaryBtnText}>+ Tambah Peserta</Text>
+                  </Pressable>
+                  <View style={styles.card}>
+                    <Text style={styles.cardTitle}>Daftar Peserta ({participants.length})</Text>
+                    {participants.length === 0 ? <Text style={styles.emptyText}>Belum ada peserta kelas.</Text> : (
+                      <View style={styles.itemList}>{participants.map((p) => {
+                        const docId = `${p.classId}_${p.studentId}`;
+                        return (
+                          <View key={docId} style={styles.itemRow}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.itemTitle}>{p.studentName}</Text>
+                              <Text style={styles.itemSub}>Kelas {p.classId} • NIM {p.nim ?? '-'}</Text>
+                            </View>
+                            <Pressable onPress={() => setPendingDelete({ kind: 'participant', id: docId })} style={({ pressed }) => [styles.deleteBadge, pressed && pressedFeedback]}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
+                          </View>
+                        );
+                      })}</View>
+                    )}
+                  </View>
+                </>
+              ) : null}
+            </>
+          )}
 
           {activeTab === 'laboratories' ? (
             <>
@@ -698,7 +841,7 @@ function ManagePracticumContent() {
                       </View>
                       <View style={styles.itemActions}>
                         <Pressable onPress={() => openLabModal(lab.id)} style={styles.editBadge}><Text style={styles.editBadgeText}>Edit</Text></Pressable>
-                        <Pressable onPress={() => deleteLaboratory(lab.id)} style={styles.deleteBadge}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
+                        <Pressable onPress={() => setPendingDelete({ kind: 'laboratory', id: lab.id })} style={({ pressed }) => [styles.deleteBadge, pressed && pressedFeedback]}><Text style={styles.deleteBadgeText}>Hapus</Text></Pressable>
                       </View>
                     </View>
                   ))}
@@ -929,6 +1072,45 @@ function ManagePracticumContent() {
           </View>
         </View>
       </Modal>
+
+      <ConfirmActionModal
+        visible={pendingDelete !== null}
+        title={
+          pendingDelete?.kind === 'session'
+            ? 'Hapus Sesi Ini?'
+            : pendingDelete?.kind === 'class'
+              ? 'Hapus Kelas Ini?'
+              : pendingDelete?.kind === 'participant'
+                ? 'Hapus Peserta Ini?'
+                : 'Hapus Laboratorium Ini?'
+        }
+        description={
+          pendingDelete?.kind === 'session'
+            ? 'Data sesi akan dihapus dari Firestore.'
+            : pendingDelete?.kind === 'class'
+              ? 'Kelas ini akan dihapus. Pastikan tidak ada peserta terkait.'
+              : pendingDelete?.kind === 'participant'
+                ? 'Peserta akan dihapus dari kelas yang dipilih.'
+                : 'Lokasi laboratorium tidak lagi tersedia untuk sesi terkait.'
+        }
+        confirmLabel="Hapus"
+        confirmTone="danger"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target.kind === 'session') {
+            void handleDeleteSession(target.id);
+          } else if (target.kind === 'class') {
+            void handleDeleteClass(target.item);
+          } else if (target.kind === 'participant') {
+            void removeParticipant(target.id);
+          } else {
+            void deleteLaboratory(target.id);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -997,10 +1179,29 @@ const legacyStyles = StyleSheet.create({
   quickPickChipText: { fontSize: 12, color: '#334155', fontWeight: '500' },
 });
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
+  pageTitle: { fontSize: 24, fontWeight: '700', color: colors.ink },
+  formHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  formBackCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formBackChevron: {
+    fontSize: 26,
+    lineHeight: 28,
+    color: colors.ink,
+    marginTop: -2,
+    marginLeft: -2,
+  },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12 },
   guardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   tabsRow: { flexDirection: 'row', backgroundColor: colors.sage, borderRadius: 20, padding: 4, gap: 4 },
@@ -1037,9 +1238,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   formActionRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   buttonRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  primaryBtn: { backgroundColor: colors.yellow, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  secondaryBtn: { backgroundColor: colors.sage, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center' },
+  primaryBtn: { backgroundColor: colors.yellow, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  primaryBtnText: { color: colors.yellowInk, fontSize: 14, fontWeight: '700' },
+  secondaryBtn: { backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', marginTop: 10 },
   secondaryBtnText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   emptyText: { fontSize: 13, color: colors.muted },
   emptyState: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center' },
