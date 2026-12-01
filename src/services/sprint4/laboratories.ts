@@ -72,20 +72,33 @@ export function validateLaboratoryInput(input: LaboratoryInput): string[] {
   return errors;
 }
 
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const clean: Partial<T> = {};
+  for (const key of Object.keys(obj) as (keyof T)[]) {
+    if (obj[key] !== undefined) {
+      clean[key] = obj[key];
+    }
+  }
+  return clean;
+}
+
 export async function createLaboratory(input: LaboratoryInput): Promise<string> {
   const errors = validateLaboratoryInput(input);
   if (errors.length > 0) {
     throw new Error(errors[0]);
   }
   const now = new Date().toISOString();
-  const ref = await addDoc(collection(db, LABORATORIES_COLLECTION), {
-    ...input,
-    name: input.name.trim(),
-    courseId: input.courseId.trim(),
-    courseName: input.courseName.trim(),
-    createdAt: now,
-    updatedAt: now,
-  });
+  const ref = await addDoc(
+    collection(db, LABORATORIES_COLLECTION),
+    stripUndefined({
+      ...input,
+      name: input.name.trim(),
+      courseId: input.courseId.trim(),
+      courseName: input.courseName.trim(),
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
   return ref.id;
 }
 
@@ -94,10 +107,13 @@ export async function updateLaboratory(
   data: Partial<LaboratoryInput>
 ): Promise<void> {
   const ref = doc(db, LABORATORIES_COLLECTION, laboratoryId);
-  await updateDoc(ref, {
-    ...data,
-    updatedAt: new Date().toISOString(),
-  });
+  await updateDoc(
+    ref,
+    stripUndefined({
+      ...data,
+      updatedAt: new Date().toISOString(),
+    })
+  );
 }
 
 export async function deleteLaboratory(laboratoryId: string): Promise<void> {

@@ -3,6 +3,7 @@ import {
   Alert,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +34,13 @@ export default function AslabHomeScreen() {
   const { myInvoices } = useBilling();
 
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    refresh();
+    setTimeout(() => setRefreshing(false), 600);
+  };
 
   const performLogout = async () => {
     setLogoutConfirmOpen(false);
@@ -113,6 +121,15 @@ export default function AslabHomeScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
           <View style={styles.topRow}>
@@ -309,9 +326,6 @@ export default function AslabHomeScreen() {
             <Text style={styles.sectionTitle}>
               Status Kegiatan Laboratorium ({laboratories.length})
             </Text>
-            <Pressable onPress={refresh}>
-              <Text style={styles.refreshLink}>Muat ulang</Text>
-            </Pressable>
           </View>
 
           {loading ? (
@@ -344,17 +358,17 @@ export default function AslabHomeScreen() {
                 const active = labSessions.find((s) => s.status === 'open');
                 const upcoming = labSessions.find((s) => s.status === 'upcoming');
                 return (
-                  <Pressable
-                    key={lab.id}
-                    onPress={() => router.push('/aslab/laboratorium')}
-                    style={({ pressed }) => [styles.labCard, pressed && styles.pressed]}
-                  >
+                  <View key={lab.id} style={styles.labCard}>
                     <View style={styles.labHeader}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.labName}>{lab.name}</Text>
-                        <Text style={styles.labMeta}>
-                          {lab.courseId} · {lab.courseName || '-'}
-                        </Text>
+                        {lab.courseId || lab.courseName ? (
+                          <Text style={styles.labMeta}>
+                            {[lab.courseId, lab.courseName]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        ) : null}
                       </View>
                       <StatusPill
                         label={active ? 'Berlangsung' : upcoming ? 'Terjadwal' : 'Kosong'}
@@ -378,7 +392,7 @@ export default function AslabHomeScreen() {
                         Berikutnya: {upcoming.practicalName} ({upcoming.date} {upcoming.startTime})
                       </Text>
                     ) : null}
-                  </Pressable>
+                  </View>
                 );
               })}
             </View>
@@ -419,15 +433,17 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   logoutText: { fontSize: 12, fontWeight: '700', color: colors.dangerInk },
   heroBanner: {
-    backgroundColor: colors.yellow,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: radius.xl,
     padding: 20,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
   },
-  heroTitle: { fontSize: 18, fontWeight: '700', color: colors.yellowInk },
-  heroSub: { fontSize: 13, color: colors.yellowInk, lineHeight: 19 },
+  heroTitle: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  heroSub: { fontSize: 13, color: colors.muted, lineHeight: 19 },
   bentoRow: {
     flexDirection: 'row',
     gap: 12,

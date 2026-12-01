@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -52,6 +53,12 @@ export default function AsistenScheduleScreen() {
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
   const [seeding, setSeeding] = useState<boolean>(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState<boolean>(false);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 600);
+  };
 
   const filteredSessions = useMemo(() => {
     if (selectedFilter === 'all') return sessions;
@@ -102,6 +109,15 @@ export default function AsistenScheduleScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
           {/* Unified Header */}

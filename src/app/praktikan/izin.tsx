@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,6 +33,12 @@ export default function PraktikanPermissionHistoryScreen() {
   const { myPermissions, permissionsLoading, permissionsError } =
     usePermissions();
   const { colors } = useTheme();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 600);
+  };
 
   const sessionNames = useMemo(
     () =>
@@ -60,6 +67,15 @@ export default function PraktikanPermissionHistoryScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
           <View style={styles.header}>

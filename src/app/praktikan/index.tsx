@@ -3,6 +3,7 @@ import {
   Alert,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -41,11 +42,18 @@ export default function PraktikanHomeScreen() {
     getAttendanceForStudent,
   } = useAttendance();
   const { logout } = useAuth();
-  const { myInvoices } = useBilling();
+  const { myInvoices, refresh: refreshBilling } = useBilling();
   const { myPermissions } = usePermissions();
   const { colors } = useTheme();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    refreshBilling();
+    setTimeout(() => setRefreshing(false), 600);
+  };
 
   useEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -153,6 +161,15 @@ export default function PraktikanHomeScreen() {
       <ScrollView
         contentContainerStyle={styles.dashboardContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
           {/* Header */}

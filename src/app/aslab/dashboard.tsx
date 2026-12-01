@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -66,6 +67,14 @@ export default function AslabOperationalDashboardScreen() {
     useBilling();
 
   const [period, setPeriod] = useState<TimeFilter>('month');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    refresh();
+    refreshBilling();
+    setTimeout(() => setRefreshing(false), 600);
+  };
 
   const filteredSessions = useMemo(
     () => sessions.filter((s) => isWithinRange(s.date, period)),
@@ -123,25 +132,18 @@ export default function AslabOperationalDashboardScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
-          <View style={styles.headerRow}>
-            <Text style={[styles.title, { flex: 1 }]}>Dashboard Aslab</Text>
-            <Pressable
-              onPress={() => {
-                refresh();
-                refreshBilling();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Segarkan data"
-              style={({ pressed }) => [
-                styles.refreshBtn,
-                pressed && pressedFeedback,
-              ]}
-            >
-              <Text style={styles.refreshIcon}>↻</Text>
-            </Pressable>
-          </View>
+          <Text style={styles.title}>Dashboard Aslab</Text>
 
           <View style={styles.filterTrack}>
             {FILTER_OPTIONS.map((opt) => {
@@ -207,7 +209,7 @@ export default function AslabOperationalDashboardScreen() {
               <Text style={styles.kpiValueSmall}>{formatRupiah(stats.paidTotal)}</Text>
             </View>
             <View style={[styles.kpiCard, { backgroundColor: colors.rose }]}>
-              <Text style={styles.kpiLabel}>Pending / Unpaid</Text>
+              <Text style={styles.kpiLabel}>Belum Dibayar</Text>
               <Text style={styles.kpiValueSmall}>{formatRupiah(stats.pendingTotal)}</Text>
             </View>
           </View>
@@ -215,19 +217,19 @@ export default function AslabOperationalDashboardScreen() {
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Ringkasan Keuangan Denda</Text>
             <View style={styles.financeRow}>
-              <Text style={styles.financeLabel}>Lunas (Paid)</Text>
+              <Text style={styles.financeLabel}>Lunas</Text>
               <Text style={styles.financeVal}>{formatRupiah(stats.paidTotal)}</Text>
             </View>
             <View style={styles.financeRow}>
-              <Text style={styles.financeLabel}>Menunggu / Belum Bayar</Text>
+              <Text style={styles.financeLabel}>Belum Dibayar</Text>
               <Text style={styles.financeVal}>{formatRupiah(stats.pendingTotal)}</Text>
             </View>
             <View style={styles.financeRow}>
-              <Text style={styles.financeLabel}>Gagal (Failed)</Text>
+              <Text style={styles.financeLabel}>Gagal</Text>
               <Text style={styles.financeVal}>{formatRupiah(stats.failedTotal)}</Text>
             </View>
             <View style={styles.financeRow}>
-              <Text style={styles.financeLabel}>Dibebaskan / Izin (Waived)</Text>
+              <Text style={styles.financeLabel}>Dibebaskan</Text>
               <Text style={styles.financeVal}>{formatRupiah(stats.waivedTotal)}</Text>
             </View>
           </View>

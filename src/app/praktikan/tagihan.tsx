@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +34,13 @@ export default function PraktikanTagihanScreen() {
   const { authUser } = useAuth();
   const { sessions } = useAttendance();
   const { myInvoices, invoiceLoading, invoiceError, refresh } = useBilling();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    refresh();
+    setTimeout(() => setRefreshing(false), 600);
+  };
   const { colors } = useTheme();
 
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -93,6 +101,15 @@ export default function PraktikanTagihanScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
           <Text style={[styles.pageTitle, { color: colors.ink }]}>
@@ -122,17 +139,6 @@ export default function PraktikanTagihanScreen() {
                 style={[styles.historyBtn, { backgroundColor: colors.yellowInk }]}
               >
                 <Text style={styles.historyBtnText}>Riwayat Pembayaran →</Text>
-              </Pressable>
-              <Pressable
-                onPress={refresh}
-                style={[
-                  styles.refreshBtn,
-                  { backgroundColor: 'rgba(255,255,255,0.85)' },
-                ]}
-              >
-                <Text style={[styles.refreshBtnText, { color: colors.yellowInk }]}>
-                  Muat Ulang
-                </Text>
               </Pressable>
             </View>
           </View>

@@ -564,9 +564,13 @@ export default function AslabLaboratoryManagementScreen() {
                     <View style={styles.rowBetween}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.itemTitle}>{lab.name}</Text>
-                        <Text style={styles.itemSub}>
-                          {lab.courseId} · {lab.courseName}
-                        </Text>
+                        {lab.courseId || lab.courseName ? (
+                          <Text style={styles.itemSub}>
+                            {[lab.courseId, lab.courseName]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Text>
+                        ) : null}
                       </View>
                       <StatusPill label={`Radius ${lab.radiusMeters} m`} tone="neutral" />
                     </View>

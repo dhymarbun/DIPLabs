@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
@@ -128,6 +128,12 @@ function ManagePracticumContent() {
     return () => sub.remove();
   }, [formMode]);
   const [busy, setBusy] = useState<boolean>(false);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 600);
+  };
   const [pendingDelete, setPendingDelete] = useState<
     | { kind: 'session'; id: string }
     | { kind: 'class'; item: PracticumClass }
@@ -527,7 +533,23 @@ function ManagePracticumContent() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <ScrollView ref={scrollViewRef} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollViewRef}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          formMode === null ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handlePullRefresh}
+              colors={[colors.yellow]}
+              progressBackgroundColor={colors.card}
+              tintColor={colors.yellow}
+            />
+          ) : undefined
+        }
+      >
         <View style={styles.container}>
           {formMode !== null ? (
             <>
