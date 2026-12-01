@@ -342,7 +342,31 @@ export default function PraktikanSessionDetailScreen() {
             <Text style={[styles.sectionTitle, { color: colors.ink }]}>
               Ajukan Izin
             </Text>
-            {!canSubmitPermission ? (
+            {myRecord ? (
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Presensi sudah tercatat
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  Anda sudah tercatat hadir pada sesi ini sehingga tidak perlu
+                  mengajukan izin.
+                </Text>
+              </View>
+            ) : hasActivePermissionForSession ? (
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Pengajuan izin sudah tercatat
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  Anda sudah memiliki pengajuan izin yang sedang menunggu atau
+                  telah disetujui untuk sesi ini.
+                </Text>
+              </View>
+            ) : !canSubmitPermission ? (
               <View
                 style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
               >

@@ -131,6 +131,22 @@ export function PermissionProvider({
         };
       }
 
+      const existingActive = permissions.find(
+        (p) =>
+          p.sessionId === sessionId &&
+          p.studentId === authUser.uid &&
+          p.status !== 'rejected'
+      );
+      if (existingActive) {
+        return {
+          ok: false,
+          error:
+            existingActive.status === 'approved'
+              ? 'Pengajuan izin Anda untuk sesi ini sudah disetujui.'
+              : 'Anda sudah memiliki pengajuan izin yang sedang menunggu untuk sesi ini.',
+        };
+      }
+
       let aiResult: AIClassification = { category: 'tidak_diketahui' };
       try {
         aiResult = await classifyPermissionReason(trimmedReason);
@@ -187,7 +203,7 @@ export function PermissionProvider({
         };
       }
     },
-    [authUser]
+    [authUser, permissions]
   );
 
   const reviewPermission = useCallback(

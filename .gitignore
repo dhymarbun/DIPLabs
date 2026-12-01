@@ -1,10 +1,13 @@
 node_modules/
 dist/
 dist-server/
-dist-server/
-node_modules/
+.DS_Store
+.expo/
+firebase-debug.log
+firestore-debug.log
 server/dist/
 server/node_modules/
+server/*.log
 server/.env
 server/.env.example
 server/.env.local

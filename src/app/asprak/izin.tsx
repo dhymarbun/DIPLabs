@@ -186,7 +186,7 @@ export default function AsistenPermissionReviewScreen() {
 
           {permissionsLoading ? (
             <View style={styles.emptyCard}>
-              <ActivityIndicator size="small" color="#2563EB" />
+              <ActivityIndicator size="small" color={colors.yellow} />
               <Text style={[styles.emptyText, { marginTop: 8 }]}>
                 Memuat daftar pengajuan izin...
               </Text>

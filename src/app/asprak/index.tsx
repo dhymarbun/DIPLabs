@@ -300,7 +300,7 @@ export default function AsistenScheduleScreen() {
           {/* Session List */}
           {sessionsLoading ? (
             <View style={styles.emptyState}>
-              <ActivityIndicator size="small" color="#2563EB" />
+              <ActivityIndicator size="small" color={colors.yellow} />
               <Text style={[styles.emptySubtitle, { marginTop: 8 }]}>
                 Memuat jadwal sesi dari Firestore...
               </Text>

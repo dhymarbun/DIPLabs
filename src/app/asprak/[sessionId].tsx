@@ -72,7 +72,7 @@ export default function AsistenSessionDetailScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.notFound}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color={colors.yellow} />
           <Text style={styles.notFoundText}>Memuat detail sesi...</Text>
         </View>
       </SafeAreaView>

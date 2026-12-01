@@ -55,7 +55,7 @@ export default function AsistenSessionRecapScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.notFound}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color={colors.yellow} />
           <Text style={styles.notFoundText}>Memuat rekap sesi...</Text>
         </View>
       </SafeAreaView>

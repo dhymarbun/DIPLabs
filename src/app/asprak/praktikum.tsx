@@ -844,7 +844,7 @@ function ManagePracticumContent() {
               </View>
               {laboratoriesLoading ? (
                 <View style={styles.emptyState}>
-                  <ActivityIndicator size="small" color="#2563EB" />
+                  <ActivityIndicator size="small" color={colors.yellow} />
                   <Text style={[styles.emptySubtitle, { marginTop: 8 }]}>Memuat data laboratorium...</Text>
                 </View>
               ) : laboratories.length === 0 ? (
@@ -1136,70 +1136,6 @@ function ManagePracticumContent() {
     </SafeAreaView>
   );
 }
-
-const legacyStyles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F8FAFC' },
-  scrollContent: { padding: 16, alignItems: 'center' },
-  container: { width: '100%', maxWidth: 640, gap: 14 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12 },
-  guardTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-  tabsRow: { flexDirection: 'row', backgroundColor: '#E2E8F0', borderRadius: 14, padding: 4, gap: 4 },
-  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  tabBtnActive: { backgroundColor: '#FFFFFF' },
-  tabText: { fontSize: 12, fontWeight: '600', color: '#475569' },
-  tabTextActive: { color: '#0F172A', fontWeight: '700' },
-  feedbackBox: { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', borderWidth: 1, borderRadius: 14, padding: 12 },
-  feedbackErrorBox: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
-  feedbackText: { fontSize: 13, color: '#1E3A8A', fontWeight: '600' },
-  feedbackErrorText: { color: '#DC2626' },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 12 },
-  label: { fontSize: 12, fontWeight: '600', color: '#334155', marginBottom: 4 },
-  requiredMark: { color: '#DC2626' },
-  input: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9, fontSize: 13, color: '#0F172A', backgroundColor: '#F8FAFC', marginBottom: 12 },
-  inputHint: { fontSize: 11, color: '#64748B', marginTop: -8, marginBottom: 12 },
-  classSelect: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9, backgroundColor: '#F8FAFC', marginBottom: 12, gap: 8 },
-  classSelectText: { fontSize: 13, color: '#0F172A', flex: 1 },
-  classSelectPlaceholder: { color: '#94A3B8' },
-  classSelectAction: { fontSize: 12, color: '#2563EB', fontWeight: '600' },
-  classWarning: { fontSize: 11, color: '#B45309', marginTop: -8, marginBottom: 12 },
-  classError: { fontSize: 11, color: '#DC2626', marginTop: -8, marginBottom: 12 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalCard: { width: '100%', maxWidth: 420, maxHeight: '80%', backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, gap: 10 },
-  modalTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-  modalList: { maxHeight: 340 },
-  modalListContent: { gap: 8 },
-  modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, backgroundColor: '#F8FAFC', gap: 8 },
-  modalOptionActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
-  modalOptionText: { fontSize: 13, fontWeight: '600', color: '#0F172A' },
-  modalOptionTextActive: { color: '#1D4ED8' },
-  modalOptionMark: { fontSize: 11, fontWeight: '700', color: '#1D4ED8' },
-  row: { flexDirection: 'row', gap: 10 },
-  formActionRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  buttonRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  primaryBtn: { backgroundColor: '#2563EB', paddingVertical: 11, paddingHorizontal: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  secondaryBtn: { backgroundColor: '#F1F5F9', paddingVertical: 11, paddingHorizontal: 16, borderRadius: 8, alignItems: 'center' },
-  secondaryBtnText: { color: '#334155', fontSize: 13, fontWeight: '600' },
-  emptyText: { fontSize: 13, color: '#64748B' },
-  emptyState: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0' },
-  emptyTitle: { fontSize: 15, fontWeight: '700', color: '#1E293B', marginBottom: 4 },
-  emptySubtitle: { fontSize: 13, color: '#64748B', textAlign: 'center' },
-  itemList: { gap: 10 },
-  itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderColor: '#F1F5F9', gap: 10 },
-  itemTitle: { fontSize: 14, fontWeight: '600', color: '#0F172A' },
-  itemSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
-  itemActions: { flexDirection: 'row', gap: 6 },
-  editBadge: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
-  editBadgeText: { color: '#1D4ED8', fontSize: 12, fontWeight: '600' },
-  deleteBadge: { backgroundColor: '#FEE2E2', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
-  deleteBadgeText: { color: '#991B1B', fontSize: 12, fontWeight: '600' },
-  studentQuickPick: { marginBottom: 12 },
-  quickPickLabel: { fontSize: 12, color: '#64748B', marginBottom: 6 },
-  quickPickRow: { flexDirection: 'row', gap: 6 },
-  quickPickChip: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  quickPickChipText: { fontSize: 12, color: '#334155', fontWeight: '500' },
-});
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },

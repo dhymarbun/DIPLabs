@@ -522,22 +522,6 @@ const styles = StyleSheet.create({
     borderColor: '#14161C',
   },
   pinDotSelected: { backgroundColor: '#14161C', borderColor: '#F5B82E' },
-  userPill: {
-    backgroundColor: '#2563EB',
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  userPillText: { fontSize: 10, fontWeight: '700', color: '#FFFFFF' },
-  userDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#3B82F6',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    marginTop: 2,
-  },
   location: { fontSize: 12 },
   labChipRow: { gap: 8, paddingVertical: 2 },
   labChip: {
