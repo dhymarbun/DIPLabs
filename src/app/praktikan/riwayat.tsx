@@ -13,7 +13,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { AttendanceRecord } from '../../types/attendance';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
-import { radius } from '../../theme/tokens';
+import { getGroupedCardRadius, radius } from '../../theme/tokens';
 
 export function formatCheckInTime(isoString: string): string {
   const date = new Date(isoString);
@@ -123,13 +123,8 @@ export default function PraktikanHistoryScreen() {
               message="Catatan kehadiran Anda akan muncul di sini setelah melakukan presensi pada sesi yang dibuka."
             />
           ) : (
-            <View
-              style={[
-                styles.listCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              {myRecords.map((record) => {
+            <View style={styles.list}>
+              {myRecords.map((record, index) => {
                 const session = sessions.find((s) => s.id === record.sessionId);
                 const isExcused = record.status === 'excused';
                 const isLate = !isExcused && record.timing === 'late';
@@ -139,7 +134,11 @@ export default function PraktikanHistoryScreen() {
                     key={`${record.sessionId}-${record.studentId}`}
                     style={[
                       styles.row,
-                      { borderBottomColor: colors.border },
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                      },
+                      getGroupedCardRadius(index, myRecords.length),
                     ]}
                   >
                     <View style={styles.rowMain}>
@@ -195,18 +194,16 @@ const styles = StyleSheet.create({
   summaryLabel: { fontSize: 12, fontWeight: '700', opacity: 0.8 },
   summaryValue: { fontSize: 36, fontWeight: '800' },
   summarySub: { fontSize: 12, fontWeight: '600', opacity: 0.85 },
-  listCard: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+  list: {
+    gap: 1,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+    borderWidth: 1,
     gap: 10,
   },
   rowMain: { flex: 1, gap: 4 },

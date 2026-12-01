@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -16,7 +17,12 @@ import { useTheme } from '../../context/ThemeContext';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
 import { PAYMENT_STATUS_META } from '../../components/praktikan/billing/InvoiceCard';
-import { formatRupiah, formatTimestampWIB, radius } from '../../theme/tokens';
+import {
+  formatRupiah,
+  formatTimestampWIB,
+  getGroupedCardRadius,
+  radius,
+} from '../../theme/tokens';
 import type { PaymentStatus } from '../../types/sprint4';
 
 type FilterKey = 'all' | PaymentStatus;
@@ -44,6 +50,13 @@ export default function PraktikanPaymentHistoryScreen() {
 
   const [filter, setFilter] = useState<FilterKey>('all');
   const [pollingId, setPollingId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    refresh();
+    setTimeout(() => setRefreshing(false), 600);
+  };
   const [feedback, setFeedback] = useState<{
     message: string;
     isError: boolean;
@@ -119,6 +132,15 @@ export default function PraktikanPaymentHistoryScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
           <View
@@ -127,25 +149,13 @@ export default function PraktikanPaymentHistoryScreen() {
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            <View style={styles.headerTop}>
-              <View style={styles.headerTextWrap}>
-                <Text style={[styles.headerTitle, { color: colors.ink }]}>
-                  Riwayat Pembayaran
-                </Text>
-                <Text style={[styles.headerSub, { color: colors.muted }]}>
-                  Catatan transaksi Midtrans Sandbox yang tersimpan permanen.
-                </Text>
-              </View>
-              <Pressable
-                onPress={refresh}
-                style={[styles.refreshBtn, { backgroundColor: colors.yellow }]}
-              >
-                <Text
-                  style={[styles.refreshBtnText, { color: colors.yellowInk }]}
-                >
-                  Muat Ulang
-                </Text>
-              </Pressable>
+            <View style={styles.headerTextWrap}>
+              <Text style={[styles.headerTitle, { color: colors.ink }]}>
+                Riwayat Pembayaran
+              </Text>
+              <Text style={[styles.headerSub, { color: colors.muted }]}>
+                Catatan transaksi Midtrans Sandbox yang tersimpan permanen.
+              </Text>
             </View>
           </View>
 
@@ -242,7 +252,7 @@ export default function PraktikanPaymentHistoryScreen() {
             />
           ) : (
             <View style={styles.list}>
-              {filteredTransactions.map((tx) => {
+              {filteredTransactions.map((tx, index) => {
                 const statusMeta = PAYMENT_STATUS_META[tx.status];
                 const invoice = invoiceMap.get(tx.invoiceId);
                 const session = invoice
@@ -259,6 +269,7 @@ export default function PraktikanPaymentHistoryScreen() {
                         backgroundColor: colors.card,
                         borderColor: colors.border,
                       },
+                      getGroupedCardRadius(index, filteredTransactions.length),
                     ]}
                   >
                     <View style={styles.topRow}>
@@ -412,7 +423,7 @@ const styles = StyleSheet.create({
   },
   filterChipText: { fontSize: 12, fontWeight: '500' },
   filterChipTextActive: { fontWeight: '700' },
-  list: { gap: 12 },
+  list: { gap: 1 },
   card: { borderRadius: radius.xl, borderWidth: 1, padding: 18, gap: 8 },
   topRow: {
     flexDirection: 'row',
