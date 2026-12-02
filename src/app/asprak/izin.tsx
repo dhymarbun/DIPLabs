@@ -2,19 +2,27 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { useAttendance } from '../../context/AttendanceContext';
 import { usePermissions } from '../../context/PermissionContext';
+import { useTheme } from '../../context/ThemeContext';
+import { ConfirmActionModal } from '../../components/asprak/ConfirmActionModal';
 import { PermissionStatus } from '../../types/attendance';
-import { colors } from '../../theme/tokens';
+import {
+  getGroupedCardRadius,
+  pressedFeedback,
+  radius,
+  ThemeColors,
+} from '../../theme/tokens';
 
 type FilterStatus = 'all' | PermissionStatus;
 
@@ -26,6 +34,8 @@ const STATUS_LABELS: Record<PermissionStatus, string> = {
 
 export default function AsistenPermissionReviewScreen() {
   const router = useRouter();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { authUser } = useAuth();
   const { sessions } = useAttendance();
   const {
@@ -38,6 +48,17 @@ export default function AsistenPermissionReviewScreen() {
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const handlePullRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 600);
+  };
+  const [pendingDecision, setPendingDecision] = useState<{
+    id: string;
+    studentName: string;
+    decision: 'approved' | 'rejected';
+  } | null>(null);
   const [feedback, setFeedback] = useState<{
     message: string;
     isError: boolean;
@@ -59,7 +80,7 @@ export default function AsistenPermissionReviewScreen() {
       setFeedback({
         message:
           decision === 'approved'
-            ? 'Pengajuan izin disetujui.'
+            ? 'Pengajuan izin disetujui. Status kehadiran praktikan otomatis tercatat sebagai Izin (bebas denda).'
             : 'Pengajuan izin ditolak.',
         isError: false,
       });
@@ -76,36 +97,27 @@ export default function AsistenPermissionReviewScreen() {
     }
   };
 
-  if (!authUser || authUser.role !== 'asisten') {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.center}>
-          <Text style={styles.guardTitle}>Akses Khusus Asisten</Text>
-          <Pressable
-            onPress={() => router.replace('/auth/login')}
-            style={styles.primaryBtn}
-          >
-            <Text style={styles.primaryBtnText}>Masuk</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handlePullRefresh}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+            tintColor={colors.yellow}
+          />
+        }
       >
         <View style={styles.container}>
+          <Text style={styles.pageTitle}>Daftar Izin Praktikan</Text>
+
           {/* Filter Status */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-          >
+          <View style={styles.filterTrack}>
             {(
               [
                 { key: 'all', label: 'Semua' },
@@ -119,12 +131,26 @@ export default function AsistenPermissionReviewScreen() {
                 <Pressable
                   key={item.key}
                   onPress={() => setFilter(item.key)}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  style={({ pressed }) => [
+                    styles.filterSegment,
+                    active && {
+                      backgroundColor: isDark
+                        ? colors.yellowSoft
+                        : colors.yellow,
+                    },
+                    pressed && pressedFeedback,
+                  ]}
                 >
                   <Text
+                    numberOfLines={1}
                     style={[
                       styles.filterChipText,
-                      active && styles.filterChipTextActive,
+                      active && {
+                        color: isDark
+                          ? colors.yellowSoftInk
+                          : colors.yellowInk,
+                        fontWeight: '700',
+                      },
                     ]}
                   >
                     {item.label}
@@ -132,7 +158,7 @@ export default function AsistenPermissionReviewScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
 
           {permissionsError ? (
             <View style={styles.errorBox}>
@@ -160,7 +186,7 @@ export default function AsistenPermissionReviewScreen() {
 
           {permissionsLoading ? (
             <View style={styles.emptyCard}>
-              <ActivityIndicator size="small" color="#2563EB" />
+              <ActivityIndicator size="small" color={colors.yellow} />
               <Text style={[styles.emptyText, { marginTop: 8 }]}>
                 Memuat daftar pengajuan izin...
               </Text>
@@ -175,12 +201,18 @@ export default function AsistenPermissionReviewScreen() {
             </View>
           ) : (
             <View style={styles.list}>
-              {filteredRequests.map((req) => {
+              {filteredRequests.map((req, index) => {
                 const session = sessions.find((s) => s.id === req.sessionId);
                 const isBusy = processingId === req.id;
 
                 return (
-                  <View key={req.id} style={styles.card}>
+                  <View
+                    key={req.id}
+                    style={[
+                      styles.card,
+                      getGroupedCardRadius(index, filteredRequests.length),
+                    ]}
+                  >
                     <View style={styles.topRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.studentName}>
@@ -249,15 +281,35 @@ export default function AsistenPermissionReviewScreen() {
                         <View style={styles.decisionRow}>
                           <Pressable
                             disabled={isBusy}
-                            onPress={() => handleDecision(req.id, 'approved')}
-                            style={[styles.decisionBtn, styles.approveBtn]}
+                            onPress={() =>
+                              setPendingDecision({
+                                id: req.id,
+                                studentName: req.studentName,
+                                decision: 'approved',
+                              })
+                            }
+                            style={({ pressed }) => [
+                              styles.decisionBtn,
+                              styles.approveBtn,
+                              pressed && pressedFeedback,
+                            ]}
                           >
-                            <Text style={styles.decisionBtnText}>Terima</Text>
+                            <Text style={styles.decisionBtnText}>Setujui</Text>
                           </Pressable>
                           <Pressable
                             disabled={isBusy}
-                            onPress={() => handleDecision(req.id, 'rejected')}
-                            style={[styles.decisionBtn, styles.rejectBtn]}
+                            onPress={() =>
+                              setPendingDecision({
+                                id: req.id,
+                                studentName: req.studentName,
+                                decision: 'rejected',
+                              })
+                            }
+                            style={({ pressed }) => [
+                              styles.decisionBtn,
+                              styles.rejectBtn,
+                              pressed && pressedFeedback,
+                            ]}
                           >
                             <Text style={styles.decisionBtnText}>Tolak</Text>
                           </Pressable>
@@ -280,32 +332,76 @@ export default function AsistenPermissionReviewScreen() {
           )}
         </View>
       </ScrollView>
+
+      <ConfirmActionModal
+        visible={pendingDecision !== null}
+        title={
+          pendingDecision?.decision === 'approved'
+            ? 'Setujui Pengajuan Izin?'
+            : 'Tolak Pengajuan Izin?'
+        }
+        subject={pendingDecision?.studentName}
+        description={
+          pendingDecision?.decision === 'approved'
+            ? 'Keputusan ini akan dilihat oleh praktikan.'
+            : 'Tambahkan catatan agar praktikan memahami alasannya.'
+        }
+        confirmLabel={
+          pendingDecision?.decision === 'approved' ? 'Setujui' : 'Tolak'
+        }
+        confirmTone={
+          pendingDecision?.decision === 'approved' ? 'success' : 'danger'
+        }
+        onCancel={() => setPendingDecision(null)}
+        onConfirm={() => {
+          if (!pendingDecision) return;
+          const target = pendingDecision;
+          setPendingDecision(null);
+          void handleDecision(target.id, target.decision);
+        }}
+      />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
+  pageTitle: { fontSize: 24, fontWeight: '700', color: colors.ink },
+  pageSubtitle: { fontSize: 13, color: colors.muted, marginTop: 3 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12 },
   guardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   primaryBtn: { backgroundColor: colors.yellow, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 999 },
   primaryBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  filterChipActive: { backgroundColor: colors.yellow, borderColor: colors.yellow },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  filterChipTextActive: { color: colors.ink },
-  errorBox: { backgroundColor: colors.rose, borderColor: colors.rose, borderWidth: 1, borderRadius: 20, padding: 12 },
+  filterTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    padding: 4,
+    gap: 2,
+  },
+  filterSegment: {
+    flexGrow: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipText: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  errorBox: { backgroundColor: colors.rose, borderColor: colors.rose, borderWidth: 1, borderRadius: 14, padding: 12 },
   errorText: { color: colors.ink, fontSize: 12 },
-  feedbackBox: { backgroundColor: colors.success, borderColor: colors.success, borderWidth: 1, borderRadius: 20, padding: 12 },
+  feedbackBox: { backgroundColor: colors.success, borderColor: colors.success, borderWidth: 1, borderRadius: 14, padding: 12 },
   feedbackText: { color: colors.successInk, fontSize: 13, fontWeight: '600' },
-  emptyCard: { backgroundColor: colors.card, borderRadius: 28, padding: 24, alignItems: 'center' },
+  emptyCard: { backgroundColor: colors.card, borderRadius: 22, padding: 24, alignItems: 'center' },
   emptyTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 4 },
   emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
-  list: { gap: 12 },
-  card: { backgroundColor: colors.card, borderRadius: 28, padding: 20, gap: 10 },
+  list: { gap: 2 },
+  card: { backgroundColor: colors.card, borderRadius: 22, padding: 20, gap: 10 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
   studentName: { fontSize: 15, fontWeight: '700', color: colors.ink },
   sessionSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
@@ -317,10 +413,10 @@ const styles = StyleSheet.create({
   statusTextPending: { color: colors.ink },
   statusTextApproved: { color: colors.successInk },
   statusTextRejected: { color: colors.danger },
-  reasonBox: { backgroundColor: colors.canvas, borderRadius: 20, padding: 10 },
+  reasonBox: { backgroundColor: colors.canvas, borderRadius: 14, padding: 10 },
   reasonLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, marginBottom: 2 },
   reasonText: { fontSize: 13, color: colors.ink, lineHeight: 19 },
-  aiBox: { backgroundColor: colors.lavender, borderRadius: 20, padding: 10 },
+  aiBox: { backgroundColor: colors.lavender, borderRadius: 14, padding: 10 },
   aiLabel: { fontSize: 11, fontWeight: '600', color: colors.ink },
   aiValue: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 2 },
   reviewSection: { gap: 8, marginTop: 2 },

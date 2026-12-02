@@ -11,5 +11,12 @@
   "include": [
     "**/*.ts",
     "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "server",
+    "server/dist",
+    "server/node_modules"
   ]
 }

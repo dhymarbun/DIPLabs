@@ -12,6 +12,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { normalizeRole } from './sprint4/role';
 import {
   AttendanceRecord,
   AuthUser,
@@ -67,7 +68,7 @@ export async function fetchUserProfile(uid: string): Promise<AuthUser | null> {
     uid,
     name: String(data.name ?? ''),
     email: String(data.email ?? ''),
-    role: data.role === 'asisten' ? 'asisten' : 'praktikan',
+    role: normalizeRole(data.role),
     nim: data.nim ? String(data.nim) : undefined,
     className: data.className ? String(data.className) : undefined,
   };

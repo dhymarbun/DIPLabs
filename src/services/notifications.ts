@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase/config';
 import { FCMTokenData, NotificationPayload } from '../types/notification';
+import { normalizeRole } from './sprint4/role';
 
 export type NotificationLog = {
   id: string;
@@ -56,15 +57,22 @@ export async function getExpoPushTokenAsync(): Promise<string | null> {
   return result.data;
 }
 
-export async function saveTokenToUser(uid: string, tokenData: FCMTokenData): Promise<void> {
-  if (!isFirebaseConfigured) throw new Error('Firebase belum dikonfigurasi.');
-  const token = tokenData.expoPushToken ?? tokenData.fcmToken;
-  if (!token) throw new Error('Token push kosong.');
-  await updateDoc(doc(db, 'users', uid), {
-    fcmTokens: arrayUnion(token),
-    updatedAt: serverTimestamp(),
-  });
-  console.log('[DIPLabs notifications] token saved for user:', uid);
+export async function saveTokenToUser(uid: string, tokenData: FCMTokenData): Promise<{ ok: boolean; error?: string }> {
+  try {
+    if (!isFirebaseConfigured) return { ok: false, error: 'Firebase belum dikonfigurasi.' };
+    const token = tokenData.expoPushToken ?? tokenData.fcmToken;
+    if (!token) return { ok: false, error: 'Token push kosong.' };
+    await updateDoc(doc(db, 'users', uid), {
+      fcmTokens: arrayUnion(token),
+      updatedAt: serverTimestamp(),
+    });
+    console.log('[DIPLabs notifications] token saved for user:', uid);
+    return { ok: true };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'Gagal menyimpan token push.';
+    console.error('[DIPLabs notifications] saveTokenToUser failed:', msg);
+    return { ok: false, error: msg };
+  }
 }
 
 export function createNotificationPayload(
@@ -77,12 +85,21 @@ export function createNotificationPayload(
 export function generateNotificationTitle(payload: NotificationPayload): string {
   if (payload.type === 'session_opened') return `Sesi Dibuka: ${payload.sessionName ?? 'Praktikum'}`;
   if (payload.type === 'schedule_updated') return `Jadwal Diubah: ${payload.sessionName ?? 'Praktikum'}`;
+  if (payload.type === 'invoice_created') return 'Denda Keterlambatan Baru';
+  if (payload.type === 'payment_success') return 'Pembayaran Berhasil';
+  if (payload.type === 'payment_failed') return 'Pembayaran Gagal';
+  if (payload.type === 'payment_follow_up') return 'Pembayaran Menunggu';
   return `Izin ${payload.decision === 'approved' ? 'Disetujui' : 'Ditolak'}`;
 }
 
 export function generateNotificationBody(payload: NotificationPayload): string {
   if (payload.type === 'session_opened') return `Sesi ${payload.sessionName ?? 'praktikum'} telah dibuka.`;
   if (payload.type === 'schedule_updated') return `Jadwal ${payload.sessionName ?? 'praktikum'} telah diperbarui.`;
+  const amount = typeof payload.amount === 'number' ? `Rp${payload.amount.toLocaleString('id-ID')}` : 'denda';
+  if (payload.type === 'invoice_created') return `Anda memiliki denda ${amount} untuk sesi praktikum.`;
+  if (payload.type === 'payment_success') return `Pembayaran ${amount} telah diverifikasi.`;
+  if (payload.type === 'payment_failed') return `Pembayaran ${amount} gagal. Silakan coba lagi.`;
+  if (payload.type === 'payment_follow_up') return `Pembayaran ${amount} masih diproses.`;
   return `Pengajuan izin Anda telah ${payload.decision === 'approved' ? 'disetujui' : 'ditolak'}.`;
 }
 
@@ -149,15 +166,44 @@ export function handleNotificationResponse(
   authUser: { role: string } | null
 ): void {
   const data = response.notification.request.content.data as NotificationPayload;
-  if (data.type === 'permission_reviewed') router.push(authUser?.role === 'asisten' ? '/asisten/izin' : '/praktikan/izin');
-  else if (data.sessionId) router.push(`${authUser?.role === 'asisten' ? '/asisten' : '/praktikan'}/${data.sessionId}`);
+  const role = normalizeRole(authUser?.role);
+
+  if (data.type === 'permission_reviewed') {
+    if (role === 'praktikan') router.push('/praktikan/izin');
+    else if (role === 'aslab') router.push('/aslab');
+    else router.push('/asprak/izin');
+    return;
+  }
+
+  if (
+    data.type === 'invoice_created' ||
+    data.type === 'payment_success' ||
+    data.type === 'payment_failed' ||
+    data.type === 'payment_follow_up'
+  ) {
+    if (role === 'praktikan') router.push('/praktikan/tagihan');
+    else if (role === 'aslab') router.push('/aslab/dashboard');
+    else router.push('/asprak');
+    return;
+  }
+
+  if (data.sessionId) {
+    if (role === 'praktikan') router.push(`/praktikan/${data.sessionId}`);
+    else if (role === 'aslab') router.push('/aslab');
+    else router.push(`/asprak/${data.sessionId}`);
+  }
 }
 
 export async function registerForPushNotificationsAsync(uid: string): Promise<{ expoPushToken: string | null; permissionStatus: Notifications.NotificationPermissionsStatus }> {
   const permissionStatus = await requestNotificationPermissionsAsync();
   if (permissionStatus.status !== Notifications.PermissionStatus.GRANTED) return { expoPushToken: null, permissionStatus };
   const expoPushToken = await getExpoPushTokenAsync();
-  if (expoPushToken) await saveTokenToUser(uid, { expoPushToken, platform: Platform.OS as 'ios' | 'android', updatedAt: new Date().toISOString() });
+  if (expoPushToken) {
+    const result = await saveTokenToUser(uid, { expoPushToken, platform: Platform.OS as 'ios' | 'android', updatedAt: new Date().toISOString() });
+    if (!result.ok) {
+      console.warn('[DIPLabs notifications] Token obtained but failed to save to Firestore:', result.error);
+    }
+  }
   return { expoPushToken, permissionStatus };
 }
 

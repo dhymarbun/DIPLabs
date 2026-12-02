@@ -9,15 +9,19 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ConfirmActionModal } from '../../../components/asisten/ConfirmActionModal';
-import { formatIndonesianDate } from '../../../components/asisten/SessionCard';
-import { StatusBadge } from '../../../components/asisten/StatusBadge';
+import { ConfirmActionModal } from '../../../components/asprak/ConfirmActionModal';
+import { formatIndonesianDate } from '../../../components/asprak/SessionCard';
+import { StatusBadge } from '../../../components/asprak/StatusBadge';
+import { StatusPill } from '../../../components/shared/StatusPill';
 import { useAttendance } from '../../../context/AttendanceContext';
+import { useTheme } from '../../../context/ThemeContext';
 import { formatCheckInTime } from '../[sessionId]';
-import { colors } from '../../../theme/tokens';
+import { ThemeColors } from '../../../theme/tokens';
 
 export default function AsistenSessionRecapScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const {
     sessions,
@@ -51,7 +55,7 @@ export default function AsistenSessionRecapScreen() {
     return (
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.notFound}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color={colors.yellow} />
           <Text style={styles.notFoundText}>Memuat rekap sesi...</Text>
         </View>
       </SafeAreaView>
@@ -64,7 +68,7 @@ export default function AsistenSessionRecapScreen() {
         <View style={styles.notFound}>
           <Text style={styles.notFoundText}>Data sesi tidak ditemukan.</Text>
           <Pressable
-            onPress={() => router.replace('/asisten')}
+            onPress={() => router.replace('/asprak')}
             style={styles.backBtn}
           >
             <Text style={styles.backBtnText}>Kembali</Text>
@@ -139,6 +143,8 @@ export default function AsistenSessionRecapScreen() {
                   const student = students.find(
                     (s) => s.id === record.studentId
                   );
+                  const isExcused = record.status === 'excused';
+                  const isLate = !isExcused && record.timing === 'late';
                   return (
                     <View
                       key={`${record.sessionId}-${record.studentId}`}
@@ -150,6 +156,18 @@ export default function AsistenSessionRecapScreen() {
                         <Text style={styles.rowSub}>
                           {student?.nim ?? record.studentId}
                         </Text>
+                        <View style={styles.rowBadgeWrap}>
+                          {isExcused ? (
+                            <StatusPill label="Izin (Bebas Denda)" tone="lavender" />
+                          ) : isLate ? (
+                            <StatusPill
+                              label={`Terlambat ${record.lateMinutes ?? 0}m`}
+                              tone="danger"
+                            />
+                          ) : (
+                            <StatusPill label="Tepat Waktu" tone="success" />
+                          )}
+                        </View>
                       </View>
                       <Text style={styles.rowTime}>
                         {formatCheckInTime(record.checkedInAt)}
@@ -184,17 +202,17 @@ export default function AsistenSessionRecapScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
-  card: { backgroundColor: colors.card, borderRadius: 28, padding: 20, borderWidth: 1, borderColor: colors.card },
+  card: { backgroundColor: colors.card, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.card },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   classTag: { fontSize: 12, fontWeight: '700', color: colors.ink, backgroundColor: colors.sage, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   title: { fontSize: 22, fontWeight: '600', color: colors.ink, marginBottom: 4 },
   subtitle: { fontSize: 13, color: colors.muted },
   metricsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  metricBox: { flex: 1, backgroundColor: colors.canvas, borderRadius: 20, padding: 10, alignItems: 'center' },
+  metricBox: { flex: 1, backgroundColor: colors.canvas, borderRadius: 14, padding: 10, alignItems: 'center' },
   metricPresent: { fontSize: 18, fontWeight: '700', color: colors.successInk },
   metricAbsent: { fontSize: 18, fontWeight: '700', color: colors.danger },
   metricTotal: { fontSize: 18, fontWeight: '700', color: colors.ink },
@@ -209,6 +227,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1 },
   rowName: { fontSize: 14, fontWeight: '600', color: colors.ink },
   rowSub: { fontSize: 12, color: colors.muted },
+  rowBadgeWrap: { flexDirection: 'row', marginTop: 4 },
   rowTime: { fontSize: 13, fontWeight: '600', color: colors.successInk },
   notFound: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20, gap: 12 },
   notFoundText: { fontSize: 15, color: colors.muted },

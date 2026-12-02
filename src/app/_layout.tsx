@@ -1,11 +1,31 @@
 import React, { useEffect } from 'react';
+import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AuthProvider } from '../context/AuthContext';
+import * as SystemUI from 'expo-system-ui';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AttendanceProvider } from '../context/AttendanceContext';
 import { PermissionProvider } from '../context/PermissionContext';
 import { NotificationProvider } from '../context/NotificationContext';
-import { useAuth } from '../context/AuthContext';
+import { BillingProvider } from '../context/BillingContext';
+import { LaboratoryManagementProvider } from '../context/LaboratoryManagementContext';
+import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import {
+  AppBottomNav,
+  getTabSlideAnimation,
+  setTabSlideAnimation,
+} from '../components/shared/AppBottomNav';
+import { SeamlessHeader } from '../components/shared/SeamlessHeader';
+import { normalizeRole } from '../services/sprint4/role';
+
+const PROTECTED_AREAS = ['asisten', 'praktikan', 'asprak', 'aslab', 'maps'];
+
+function homeForRole(role: ReturnType<typeof normalizeRole>): string {
+  if (role === 'aslab') return '/aslab';
+  if (role === 'asprak') return '/asprak';
+  return '/praktikan';
+}
 
 function RouteGuard() {
   const router = useRouter();
@@ -16,22 +36,22 @@ function RouteGuard() {
 
   useEffect(() => {
     if (authLoading) return;
-    const isProtectedArea =
-      area === 'asisten' || area === 'praktikan' || area === 'maps';
-    let destination: '/auth/login' | '/asisten' | '/praktikan' | null = null;
+    const isProtectedArea = PROTECTED_AREAS.includes(String(area));
+    const role = authUser ? normalizeRole(authUser.role) : null;
+    let destination: string | null = null;
 
     if (!authUser && isProtectedArea) {
       destination = '/auth/login';
     } else if (authUser && area === 'auth') {
-      destination = authUser.role === 'asisten' ? '/asisten' : '/praktikan';
-    } else if (authUser?.role === 'praktikan' && area === 'asisten') {
+      destination = homeForRole(role ?? 'praktikan');
+    } else if (role === 'praktikan' && (area === 'asisten' || area === 'asprak' || area === 'aslab')) {
       destination = '/praktikan';
-    } else if (authUser?.role === 'asisten' && area === 'praktikan') {
-      destination = '/asisten';
+    } else if (role === 'asprak' && (area === 'praktikan' || area === 'aslab')) {
+      destination = '/asprak';
+    } else if (role === 'aslab' && (area === 'praktikan' || area === 'asprak')) {
+      destination = '/aslab';
     }
 
-    // Avoid replacing the active screen with itself: it creates duplicate
-    // route transitions and made the schedule flow appear to loop.
     if (destination && pathname !== destination) {
       router.replace(destination);
     }
@@ -40,89 +60,120 @@ function RouteGuard() {
   return null;
 }
 
-export default function RootLayout() {
+function ThemedAppShell() {
+  const { isDark, colors } = useTheme();
+  const { authUser } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.navBg).catch(() => undefined);
+  }, [colors.navBg]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTabSlideAnimation('slide_from_right');
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) {
+        return false;
+      }
+      if (!authUser) {
+        return false;
+      }
+      const home = homeForRole(normalizeRole(authUser.role));
+      if (pathname !== home && pathname !== `${home}/`) {
+        setTabSlideAnimation('slide_from_left');
+        router.replace(home);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [authUser, pathname, router]);
+
   return (
-    <AuthProvider>
-      <AttendanceProvider>
-        <PermissionProvider>
-          <NotificationProvider>
-            <RouteGuard />
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerStyle: {
-                  backgroundColor: '#FFFFFF',
-                },
-                headerTintColor: '#0F172A',
-                headerTitleStyle: {
-                  fontWeight: '700',
-                  fontSize: 16,
-                },
-                headerShadowVisible: false,
-                contentStyle: {
-                  backgroundColor: '#F2F1ED',
-                },
-              }}
-            >
-              <Stack.Screen
-                name="index"
-                options={{
-                  headerShown: false,
-                }}
+    <View style={[styles.root, { backgroundColor: colors.canvas }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor="transparent" translucent />
+      <View style={styles.stackWrap}>
+        <Stack
+          screenOptions={() => ({
+            animation: getTabSlideAnimation(),
+            animationTypeForReplace: 'push',
+            animationDuration: 240,
+            header: ({ options, navigation, back }) => (
+              <SeamlessHeader
+                title={typeof options.title === 'string' ? options.title : ''}
+                canGoBack={Boolean(back) && navigation.canGoBack()}
+                onBack={() => navigation.goBack()}
               />
-              <Stack.Screen
-                name="auth/login"
-                options={{
-                  title: 'Masuk',
-                  headerShown: false,
-                }}
-              />
-              <Stack.Screen
-                name="auth/register"
-                options={{
-                  title: 'Daftar Akun',
-                }}
-              />
-              <Stack.Screen
-                name="asisten/index"
-                options={{
-                  title: 'Jadwal Praktikum',
-                }}
-              />
-              <Stack.Screen
-                name="asisten/[sessionId]"
-                options={{
-                  title: 'Detail Sesi',
-                }}
-              />
-              <Stack.Screen
-                name="asisten/rekap/[sessionId]"
-                options={{
-                  title: 'Rekap Presensi',
-                }}
-              />
-              <Stack.Screen
-                name="asisten/praktikum"
-                options={{
-                  title: 'Kelola Data Praktikum',
-                }}
-              />
-              <Stack.Screen
-                name="asisten/izin"
-                options={{
-                  title: 'Pengajuan Izin Praktikan',
-                }}
-              />
-              <Stack.Screen name="praktikan/index" options={{ headerShown: false }} />
-              <Stack.Screen name="praktikan/jadwal" options={{ title: 'Jadwal Praktikum' }} />
-              <Stack.Screen name="praktikan/[sessionId]" options={{ title: 'Detail Sesi' }} />
-              <Stack.Screen name="praktikan/riwayat" options={{ title: 'Riwayat Presensi' }} />
-              <Stack.Screen name="praktikan/izin" options={{ title: 'Pengajuan Izin' }} />
-              <Stack.Screen name="maps/index" options={{ title: 'Peta Laboratorium' }} />
-            </Stack>
-          </NotificationProvider>
-        </PermissionProvider>
-      </AttendanceProvider>
-    </AuthProvider>
+            ),
+            contentStyle: {
+              backgroundColor: colors.canvas,
+            },
+          })}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/login" options={{ title: 'Masuk', headerShown: false }} />
+          <Stack.Screen name="auth/register" options={{ title: 'Daftar Akun' }} />
+          <Stack.Screen name="asprak/index" options={{ title: 'Beranda Asprak', headerShown: false }} />
+          <Stack.Screen name="asprak/[sessionId]" options={{ title: 'Detail Sesi' }} />
+          <Stack.Screen name="asprak/rekap/[sessionId]" options={{ title: 'Rekap Presensi' }} />
+          <Stack.Screen name="asprak/praktikum" options={{ title: 'Kelola Praktikum', headerShown: false }} />
+          <Stack.Screen name="asprak/izin" options={{ title: 'Daftar Izin', headerShown: false }} />
+          <Stack.Screen name="aslab/index" options={{ title: 'Beranda Aslab', headerShown: false }} />
+          <Stack.Screen name="aslab/dashboard" options={{ title: 'Dashboard Aslab', headerShown: false }} />
+          <Stack.Screen name="aslab/laboratorium" options={{ title: 'Kelola Laboratorium', headerShown: false }} />
+          <Stack.Screen name="praktikan/index" options={{ headerShown: false }} />
+          <Stack.Screen name="praktikan/jadwal" options={{ title: 'Jadwal Praktikum', headerShown: false }} />
+          <Stack.Screen name="praktikan/[sessionId]" options={{ title: 'Detail Sesi' }} />
+          <Stack.Screen name="praktikan/presensi/[sessionId]" options={{ title: 'Presensi Lokasi' }} />
+          <Stack.Screen name="praktikan/riwayat" options={{ title: 'Riwayat Presensi' }} />
+          <Stack.Screen name="praktikan/izin" options={{ title: 'Pengajuan Izin', headerShown: false }} />
+          <Stack.Screen name="praktikan/tagihan" options={{ title: 'Tagihan Denda', headerShown: false }} />
+          <Stack.Screen name="praktikan/pembayaran/[invoiceId]" options={{ title: 'Pembayaran Denda' }} />
+          <Stack.Screen name="praktikan/pembayaran-riwayat" options={{ title: 'Riwayat Pembayaran' }} />
+          <Stack.Screen name="maps/index" options={{ title: 'Peta Laboratorium', headerShown: false }} />
+        </Stack>
+      </View>
+      <AppBottomNav />
+    </View>
   );
 }
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <LaboratoryManagementProvider>
+            <BillingProvider>
+              <AttendanceProvider>
+                <PermissionProvider>
+                  <NotificationProvider>
+                    <RouteGuard />
+                    <ThemedAppShell />
+                  </NotificationProvider>
+                </PermissionProvider>
+              </AttendanceProvider>
+            </BillingProvider>
+          </LaboratoryManagementProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  stackWrap: {
+    flex: 1,
+  },
+});

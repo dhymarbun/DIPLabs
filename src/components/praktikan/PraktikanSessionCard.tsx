@@ -1,8 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { StatusBadge } from '../asisten/StatusBadge';
-import { formatIndonesianDate } from '../asisten/SessionCard';
+import { StatusBadge } from '../asprak/StatusBadge';
+import { formatIndonesianDate } from '../asprak/SessionCard';
+import { useTheme } from '../../context/ThemeContext';
 import { PracticumSession } from '../../types/attendance';
+import { radius } from '../../theme/tokens';
 
 type PraktikanSessionCardProps = {
   session: PracticumSession;
@@ -15,45 +17,72 @@ export function PraktikanSessionCard({
   footerNote,
   onPress,
 }: PraktikanSessionCardProps) {
+  const { colors } = useTheme();
+
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        { backgroundColor: colors.card, borderColor: colors.border },
+        pressed && styles.cardPressed,
+      ]}
     >
       <View style={styles.topRow}>
-        <View style={styles.classBadge}>
-          <Text style={styles.classBadgeText}>{session.className}</Text>
+        <View style={[styles.classBadge, { backgroundColor: colors.sage }]}>
+          <Text style={[styles.classBadgeText, { color: colors.sageInk }]}>
+            {session.className}
+          </Text>
         </View>
         <StatusBadge status={session.status} size="sm" />
       </View>
 
-      <Text style={styles.title}>{session.practicalName}</Text>
+      <Text style={[styles.title, { color: colors.ink }]}>
+        {session.practicalName}
+      </Text>
 
-      <View style={styles.metaContainer}>
+      <View
+        style={[
+          styles.metaContainer,
+          { borderTopColor: colors.border, borderBottomColor: colors.border },
+        ]}
+      >
         <View style={styles.metaRow}>
-          <Text style={styles.metaLabel}>Jadwal</Text>
-          <Text style={styles.metaValue}>
+          <Text style={[styles.metaLabel, { color: colors.muted }]}>Jadwal</Text>
+          <Text style={[styles.metaValue, { color: colors.ink }]}>
             {formatIndonesianDate(session.date)} • {session.startTime}–
             {session.endTime}
           </Text>
         </View>
         {session.room ? (
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Ruangan</Text>
-            <Text style={styles.metaValue}>{session.room}</Text>
+            <Text style={[styles.metaLabel, { color: colors.muted }]}>
+              Ruangan
+            </Text>
+            <Text style={[styles.metaValue, { color: colors.ink }]}>
+              {session.room}
+            </Text>
           </View>
         ) : null}
         {session.assistantName ? (
           <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Asisten</Text>
-            <Text style={styles.metaValue}>{session.assistantName}</Text>
+            <Text style={[styles.metaLabel, { color: colors.muted }]}>
+              Asprak
+            </Text>
+            <Text style={[styles.metaValue, { color: colors.ink }]}>
+              {session.assistantName}
+            </Text>
           </View>
         ) : null}
       </View>
 
       <View style={styles.footer}>
-        <Text style={styles.footerNote}>{footerNote ?? ' '}</Text>
-        <Text style={styles.detailLink}>Detail →</Text>
+        <Text style={[styles.footerNote, { color: colors.muted }]}>
+          {footerNote ?? ' '}
+        </Text>
+        <Text style={[styles.detailLink, { color: colors.yellow }]}>
+          Detail →
+        </Text>
       </View>
     </Pressable>
   );
@@ -61,16 +90,13 @@ export function PraktikanSessionCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: radius.xl,
+    padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   cardPressed: {
-    opacity: 0.9,
-    backgroundColor: '#F8FAFC',
+    opacity: 0.88,
   },
   topRow: {
     flexDirection: 'row',
@@ -80,21 +106,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   classBadge: {
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
   },
   classBadgeText: {
-    color: '#1D4ED8',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   title: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
-    lineHeight: 21,
+    lineHeight: 22,
     marginBottom: 10,
   },
   metaContainer: {
@@ -102,7 +125,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#F1F5F9',
   },
   metaRow: {
     flexDirection: 'row',
@@ -111,11 +133,9 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: 13,
-    color: '#64748B',
   },
   metaValue: {
     fontSize: 13,
-    color: '#1E293B',
     fontWeight: '500',
     flex: 1,
     textAlign: 'right',
@@ -130,12 +150,10 @@ const styles = StyleSheet.create({
   footerNote: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#475569',
     flexShrink: 1,
   },
   detailLink: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#2563EB',
+    fontWeight: '700',
   },
 });

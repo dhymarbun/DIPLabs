@@ -18,6 +18,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../firebase/config';
 import { fetchUserProfile, saveUserProfile } from '../services/firestore';
 import { AuthContextValue, AuthUser, RegisterInput } from '../types/attendance';
+import { normalizeRole } from '../services/sprint4/role';
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -91,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 data.name ?? firebaseUser.displayName ?? firebaseUser.email ?? 'Pengguna'
               ),
               email: String(data.email ?? firebaseUser.email ?? ''),
-              role: data.role === 'asisten' ? 'asisten' : 'praktikan',
+              role: normalizeRole(data.role),
               nim: data.nim ? String(data.nim) : undefined,
               className: data.className ? String(data.className) : undefined,
             });

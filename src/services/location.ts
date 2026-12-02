@@ -7,6 +7,21 @@ import { Laboratory, GeoCoordinates, LocationCheckResult, LocationPermissionStat
 type GeolocationPosition = { coords: { latitude: number; longitude: number } };
 type GeolocationError = { code: number };
 
+let cachedCoords: { coords: GeoCoordinates; updatedAt: number } | null = null;
+
+export function updateCachedLocation(coords: GeoCoordinates): void {
+  if (Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
+    cachedCoords = { coords, updatedAt: Date.now() };
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label = 'timeout'): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(label)), ms)),
+  ]);
+}
+
 export function calculateDistanceMeters(a: GeoCoordinates, b: GeoCoordinates): number {
   const radius = 6371000;
   const radians = (value: number) => (value * Math.PI) / 180;
@@ -15,6 +30,19 @@ export function calculateDistanceMeters(a: GeoCoordinates, b: GeoCoordinates): n
   const h = Math.sin(dLat / 2) ** 2
     + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLon / 2) ** 2;
   return 2 * radius * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+async function ensureForegroundLocationPermission(): Promise<boolean> {
+  const existing = await withTimeout(
+    ExpoLocation.getForegroundPermissionsAsync(),
+    2000,
+    'perm-check-timeout',
+  );
+  if (existing.status === ExpoLocation.PermissionStatus.GRANTED) {
+    return true;
+  }
+  const requested = await ExpoLocation.requestForegroundPermissionsAsync();
+  return requested.status === ExpoLocation.PermissionStatus.GRANTED;
 }
 
 export function requestLocation(): Promise<GeoCoordinates> {
@@ -27,12 +55,75 @@ export function requestLocation(): Promise<GeoCoordinates> {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 },
     ));
   }
-  return ExpoLocation.requestForegroundPermissionsAsync().then(async ({ status }) => {
-    if (status !== ExpoLocation.PermissionStatus.GRANTED) throw new Error('permission-denied');
-    const enabled = await ExpoLocation.hasServicesEnabledAsync();
+  return ensureForegroundLocationPermission().then(async (granted) => {
+    if (!granted) throw new Error('permission-denied');
+    const enabled = await withTimeout(
+      ExpoLocation.hasServicesEnabledAsync(),
+      2000,
+      'services-check-timeout',
+    );
     if (!enabled) throw new Error('location-disabled');
-    const position = await ExpoLocation.getCurrentPositionAsync({ accuracy: ExpoLocation.Accuracy.High });
-    return { latitude: position.coords.latitude, longitude: position.coords.longitude };
+
+    // If we already have a fresh in-memory fix (within 30s), use it immediately.
+    if (cachedCoords && Date.now() - cachedCoords.updatedAt < 30000) {
+      return cachedCoords.coords;
+    }
+
+    try {
+      const recentKnown = await withTimeout(
+        ExpoLocation.getLastKnownPositionAsync({ maxAge: 30000 }),
+        1500,
+        'lastknown-timeout',
+      );
+      if (recentKnown) {
+        const coords = {
+          latitude: recentKnown.coords.latitude,
+          longitude: recentKnown.coords.longitude,
+        };
+        updateCachedLocation(coords);
+        return coords;
+      }
+    } catch {
+      // ignore timeout on getLastKnownPositionAsync
+    }
+
+    try {
+      const position = await withTimeout(
+        ExpoLocation.getCurrentPositionAsync({
+          accuracy: ExpoLocation.Accuracy.Balanced,
+        }),
+        5000,
+        'location-timeout',
+      );
+      const coords = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+      updateCachedLocation(coords);
+      return coords;
+    } catch {
+      try {
+        const anyLastKnown = await withTimeout(
+          ExpoLocation.getLastKnownPositionAsync({}),
+          1500,
+          'fallback-timeout',
+        );
+        if (anyLastKnown) {
+          const coords = {
+            latitude: anyLastKnown.coords.latitude,
+            longitude: anyLastKnown.coords.longitude,
+          };
+          updateCachedLocation(coords);
+          return coords;
+        }
+      } catch {
+        // ignore
+      }
+      if (cachedCoords) {
+        return cachedCoords.coords;
+      }
+      throw new Error('location-unavailable');
+    }
   });
 }
 
@@ -54,20 +145,42 @@ export function watchDeviceLocation(
   let subscription: ExpoLocation.LocationSubscription | undefined;
   void (async () => {
     try {
-      const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
-      if (status !== ExpoLocation.PermissionStatus.GRANTED) return onError?.('denied');
-      if (!(await ExpoLocation.hasServicesEnabledAsync())) return onError?.('unavailable');
-      subscription = await ExpoLocation.watchPositionAsync(
-        { accuracy: ExpoLocation.Accuracy.High, distanceInterval: 5 },
+      const granted = await ensureForegroundLocationPermission();
+      if (cancelled) return;
+      if (!granted) return onError?.('denied');
+      if (!(await withTimeout(ExpoLocation.hasServicesEnabledAsync(), 2000, 'services-check-timeout'))) return onError?.('unavailable');
+      if (cancelled) return;
+      const lastKnown = await ExpoLocation.getLastKnownPositionAsync({});
+      if (lastKnown && !cancelled) {
+        onLocation({
+          latitude: lastKnown.coords.latitude,
+          longitude: lastKnown.coords.longitude,
+        });
+      }
+      const sub = await ExpoLocation.watchPositionAsync(
+        { accuracy: ExpoLocation.Accuracy.Balanced, timeInterval: 4000, distanceInterval: 2 },
         (position) => {
           if (!cancelled) onLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude });
         },
       );
+      if (cancelled) {
+        try { sub.remove(); } catch { /* ignore */ }
+        return;
+      }
+      subscription = sub;
     } catch {
       if (!cancelled) onError?.('unavailable');
     }
   })();
-  return () => { cancelled = true; subscription?.remove(); };
+  return () => {
+    cancelled = true;
+    try {
+      subscription?.remove();
+    } catch {
+      /* ignore */
+    }
+    subscription = undefined;
+  };
 }
 
 export function subscribeLaboratories(

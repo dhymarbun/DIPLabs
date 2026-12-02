@@ -24,6 +24,8 @@ import {
   PermissionStatus,
 } from '../types/attendance';
 import { useAuth } from './AuthContext';
+import { isStaffRole } from '../services/sprint4/role';
+import { apiRequest } from '../services/sprint4/apiClient';
 
 const PermissionContext = createContext<PermissionContextValue | undefined>(
   undefined
@@ -52,10 +54,9 @@ export function PermissionProvider({
     setPermissions([]);
 
     const baseCollection = collection(db, 'permissionRequests');
-    const q =
-      authUser.role === 'asisten'
-        ? query(baseCollection, where('assistantId', '==', authUser.uid))
-        : query(baseCollection, where('studentId', '==', authUser.uid));
+    const q = isStaffRole(authUser.role)
+      ? query(baseCollection, where('assistantId', '==', authUser.uid))
+      : query(baseCollection, where('studentId', '==', authUser.uid));
 
     const unsubscribe = onSnapshot(
       q,
@@ -130,6 +131,22 @@ export function PermissionProvider({
         };
       }
 
+      const existingActive = permissions.find(
+        (p) =>
+          p.sessionId === sessionId &&
+          p.studentId === authUser.uid &&
+          p.status !== 'rejected'
+      );
+      if (existingActive) {
+        return {
+          ok: false,
+          error:
+            existingActive.status === 'approved'
+              ? 'Pengajuan izin Anda untuk sesi ini sudah disetujui.'
+              : 'Anda sudah memiliki pengajuan izin yang sedang menunggu untuk sesi ini.',
+        };
+      }
+
       let aiResult: AIClassification = { category: 'tidak_diketahui' };
       try {
         aiResult = await classifyPermissionReason(trimmedReason);
@@ -186,7 +203,7 @@ export function PermissionProvider({
         };
       }
     },
-    [authUser]
+    [authUser, permissions]
   );
 
   const reviewPermission = useCallback(
@@ -200,6 +217,20 @@ export function PermissionProvider({
         await updatePermissionReviewDoc(requestId, decision, reviewer, note);
         const request = permissions.find((p) => p.id === requestId);
         if (request) {
+          // Call server to create/mark excused absence when approved
+          if (decision === 'approved') {
+            try {
+              await apiRequest(
+                '/api/permissions/process-approval',
+                {
+                  method: 'POST',
+                  body: { sessionId: request.sessionId, studentId: request.studentId },
+                }
+              );
+            } catch (e) {
+              console.error('[permissions/process-approval] server error:', e);
+            }
+          }
           sendPushNotificationToUsers(
             [request.studentId],
             createNotificationPayload('permission_reviewed', {

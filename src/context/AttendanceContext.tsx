@@ -29,6 +29,8 @@ import {
   updateLaboratoryDoc,
   deleteLaboratoryDoc,
 } from '../services/firestore';
+import { apiRequest } from '../services/sprint4/apiClient';
+import { isStaffRole, normalizeRole } from '../services/sprint4/role';
 import {
   AppUser,
   AttendanceContextValue,
@@ -141,7 +143,7 @@ export function AttendanceProvider({
     }
 
     setSessionsLoading(true);
-    setLaboratoriesLoading(authUser.role === 'asisten');
+    setLaboratoriesLoading(isStaffRole(authUser.role));
     setAttendanceError(null);
     // Do not display the previous user's data while the new listeners connect.
     setAllSessions([]);
@@ -155,9 +157,13 @@ export function AttendanceProvider({
     classesReadyUidRef.current = null;
     participantsReadyUidRef.current = null;
 
-    const sessionQuery = authUser.role === 'asisten'
-      ? query(collection(db, 'sessions'), where('assistantId', '==', authUser.uid))
-      : query(collection(db, 'sessions'), where('participantIds', 'array-contains', authUser.uid));
+    const staffViewer = isStaffRole(authUser.role);
+    const aslabViewer = normalizeRole(authUser.role) === 'aslab';
+    const sessionQuery = aslabViewer
+      ? query(collection(db, 'sessions'))
+      : staffViewer
+        ? query(collection(db, 'sessions'), where('assistantId', '==', authUser.uid))
+        : query(collection(db, 'sessions'), where('participantIds', 'array-contains', authUser.uid));
     const unsubSessions = onSnapshot(
       sessionQuery,
       (snapshot) => {
@@ -193,15 +199,17 @@ export function AttendanceProvider({
       },
       (err) => {
         setAttendanceError(
-          err.message || 'Gagal memuat jadwal sesi dari Firestore.'
+          `[sessions] ${err.message || 'Gagal memuat jadwal sesi dari Firestore.'}`
         );
         setSessionsLoading(false);
       }
     );
 
-    const attendanceQuery = authUser.role === 'asisten'
-      ? query(collection(db, 'attendance'), where('assistantId', '==', authUser.uid))
-      : query(collection(db, 'attendance'), where('studentId', '==', authUser.uid));
+    const attendanceQuery = aslabViewer
+      ? query(collection(db, 'attendance'))
+      : staffViewer
+        ? query(collection(db, 'attendance'), where('assistantId', '==', authUser.uid))
+        : query(collection(db, 'attendance'), where('studentId', '==', authUser.uid));
     const unsubAttendance = onSnapshot(
       attendanceQuery,
       (snapshot) => {
@@ -221,12 +229,12 @@ export function AttendanceProvider({
       },
       (err) => {
         setAttendanceError(
-          err.message || 'Gagal memuat data presensi dari Firestore.'
+          `[attendance] ${err.message || 'Gagal memuat data presensi dari Firestore.'}`
         );
       }
     );
 
-    const unsubClasses = authUser.role === 'asisten'
+    const unsubClasses = staffViewer
       ? onSnapshot(collection(db, 'classes'), (snapshot) => {
           setClasses(snapshot.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -237,7 +245,7 @@ export function AttendanceProvider({
         }, () => undefined)
       : () => undefined;
 
-    const unsubParticipants = authUser.role === 'asisten'
+    const unsubParticipants = staffViewer
       ? onSnapshot(collection(db, 'participants'), (snapshot) => {
           setParticipants(snapshot.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -248,32 +256,34 @@ export function AttendanceProvider({
         }, () => undefined)
       : () => undefined;
 
-    const unsubLaboratories = authUser.role === 'asisten'
-      ? onSnapshot(collection(db, 'laboratories'), (snapshot) => {
-          setLaboratories(snapshot.docs.map((docSnap) => {
-            const d = docSnap.data();
-            return {
-              id: docSnap.id,
-              name: String(d.name ?? ''),
-              room: String(d.room ?? ''),
-              description: d.description ? String(d.description) : undefined,
-              latitude: typeof d.latitude === 'number' ? d.latitude : Number(d.latitude ?? 0),
-              longitude: typeof d.longitude === 'number' ? d.longitude : Number(d.longitude ?? 0),
-              radiusMeters:
-                typeof d.radiusMeters === 'number' ? d.radiusMeters : Number(d.radiusMeters ?? 0),
-              updatedAt: String(d.updatedAt ?? ''),
-            };
-          }));
-          setLaboratoriesLoading(false);
-        }, (err) => {
-          setAttendanceError(
-            err.message || 'Gagal memuat data laboratorium dari Firestore.'
-          );
-          setLaboratoriesLoading(false);
-        })
-      : () => undefined;
+    const unsubLaboratories = onSnapshot(
+      collection(db, 'laboratories'),
+      (snapshot) => {
+        setLaboratories(snapshot.docs.map((docSnap) => {
+          const d = docSnap.data();
+          return {
+            id: docSnap.id,
+            name: String(d.name ?? ''),
+            room: String(d.room ?? ''),
+            description: d.description ? String(d.description) : undefined,
+            latitude: typeof d.latitude === 'number' ? d.latitude : Number(d.latitude ?? 0),
+            longitude: typeof d.longitude === 'number' ? d.longitude : Number(d.longitude ?? 0),
+            radiusMeters:
+              typeof d.radiusMeters === 'number' ? d.radiusMeters : Number(d.radiusMeters ?? 0),
+            updatedAt: String(d.updatedAt ?? ''),
+          };
+        }));
+        setLaboratoriesLoading(false);
+      },
+      (err) => {
+        setAttendanceError(
+          `[laboratories] ${err.message || 'Gagal memuat data laboratorium dari Firestore.'}`
+        );
+        setLaboratoriesLoading(false);
+      }
+    );
 
-    const unsubUsers = authUser.role === 'asisten'
+    const unsubUsers = staffViewer
       ? onSnapshot(query(collection(db, 'users'), where('role', '==', 'praktikan')), (snapshot) => {
           setStudents(snapshot.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -294,7 +304,7 @@ export function AttendanceProvider({
 
   // Filter sessions based on role (asisten sees all; praktikan sees relevant sessions)
   const sessions = useMemo(() => {
-    if (!authUser || authUser.role === 'asisten') {
+    if (!authUser || isStaffRole(authUser.role)) {
       return allSessions;
     }
 
@@ -384,8 +394,8 @@ export function AttendanceProvider({
   useEffect(() => {
     if (!authUser) return;
 
-    // Only asisten can auto-close sessions
-    if (authUser.role !== 'asisten') return;
+    // Only staff (asprak/aslab) can auto-close sessions
+    if (!isStaffRole(authUser.role)) return;
     
     // Only run if we have sessions and are not in the middle of a merge operation
     if (mergingClasses || sessionsLoading) return;
@@ -478,6 +488,16 @@ export function AttendanceProvider({
             return { ok: false, reason: 'already-recorded' };
           }
           await createAttendanceDoc(newRecord);
+          // Call server to compute timing and create invoice
+          try {
+            await apiRequest(
+              '/api/attendance/process',
+              { method: 'POST', body: { sessionId, studentId } }
+            );
+          } catch (e) {
+            // Server call failure does not invalidate the local attendance record
+            console.error('[attendance/process] server error:', e);
+          }
           return optimisticSuccess;
         } catch {
           return { ok: false, reason: 'session-not-open' };
@@ -998,7 +1018,7 @@ export function AttendanceProvider({
   }, [allSessions, authUser, classes, participants]);
 
   useEffect(() => {
-    if (!authUser || authUser.role !== 'asisten') return;
+    if (!authUser || !isStaffRole(authUser.role)) return;
     if (
       !classesReady ||
       !participantsReady ||

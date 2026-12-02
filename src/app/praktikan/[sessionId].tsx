@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   SafeAreaView,
@@ -8,30 +8,29 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { StatusBadge } from '../../components/asisten/StatusBadge';
-import { formatIndonesianDate } from '../../components/asisten/SessionCard';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBadge } from '../../components/asprak/StatusBadge';
+import { formatIndonesianDate } from '../../components/asprak/SessionCard';
+import { StateView } from '../../components/shared/StateView';
+import { StatusPill } from '../../components/shared/StatusPill';
 import { useAttendance } from '../../context/AttendanceContext';
-import { formatCheckInTime } from './riwayat';
 import { usePermissions } from '../../context/PermissionContext';
+import { useTheme } from '../../context/ThemeContext';
+import { formatCheckInTime } from './riwayat';
+import { radius } from '../../theme/tokens';
 
 export default function PraktikanSessionDetailScreen() {
   const router = useRouter();
-  const navigation = useNavigation();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
-  const {
-    currentUser,
-    sessions,
-    getAttendanceForStudent,
-  } = useAttendance();
+  const { currentUser, sessions, getAttendanceForStudent } = useAttendance();
   const { submitPermission, myPermissions } = usePermissions();
-  const [permissionReason, setPermissionReason] = useState('');
-  const [permissionFeedback, setPermissionFeedback] = useState<string | null>(null);
-  const [permissionSubmitting, setPermissionSubmitting] = useState(false);
+  const { colors } = useTheme();
 
-  useEffect(() => {
-    navigation.setOptions({ title: 'Detail Sesi' });
-  }, [navigation]);
+  const [permissionReason, setPermissionReason] = useState('');
+  const [permissionFeedback, setPermissionFeedback] = useState<string | null>(
+    null
+  );
+  const [permissionSubmitting, setPermissionSubmitting] = useState(false);
 
   const session = useMemo(
     () => sessions.find((s) => s.id === sessionId),
@@ -45,22 +44,30 @@ export default function PraktikanSessionDetailScreen() {
     );
   }, [currentUser, session, getAttendanceForStudent]);
 
-  const [feedback, setFeedback] = useState<{
-    tone: 'success' | 'error';
-    text: string;
-  } | null>(null);
-
-  const hasPermissionForSession = useMemo(
-    () => myPermissions.some((p) => p.sessionId === session?.id),
+  const hasActivePermissionForSession = useMemo(
+    () =>
+      myPermissions.some(
+        (p) => p.sessionId === session?.id && p.status !== 'rejected'
+      ),
     [myPermissions, session?.id]
+  );
+
+  const hasRejectedPermissionForSession = useMemo(
+    () =>
+      !hasActivePermissionForSession &&
+      myPermissions.some(
+        (p) => p.sessionId === session?.id && p.status === 'rejected'
+      ),
+    [hasActivePermissionForSession, myPermissions, session?.id]
   );
 
   const isPraktikan = currentUser?.role === 'praktikan';
   const canCheckIn =
-    isPraktikan && session?.status === 'open' && !myRecord && !hasPermissionForSession;
-
+    isPraktikan &&
+    session?.status === 'open' &&
+    !myRecord &&
+    !hasActivePermissionForSession;
   const canSubmitPermission = session?.status === 'open';
-
   const isParticipant = session?.participantIds?.includes(
     currentUser?.id ?? ''
   );
@@ -78,7 +85,7 @@ export default function PraktikanSessionDetailScreen() {
     if (result.ok) {
       setPermissionReason('');
       setPermissionFeedback(
-        `Pengajuan tersimpan. Kategori AI: ${result.aiClassification?.category ?? 'tidak diketahui'}. Keputusan tetap ditentukan asisten.`
+        `Pengajuan tersimpan. Kategori AI: ${result.aiClassification?.category ?? 'tidak diketahui'}. Keputusan tetap ditentukan asprak.`
       );
     } else {
       setPermissionFeedback(result.error ?? 'Pengajuan izin gagal disimpan.');
@@ -87,15 +94,15 @@ export default function PraktikanSessionDetailScreen() {
 
   if (!session) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.notFound}>
-          <Text style={styles.notFoundText}>Sesi tidak ditemukan.</Text>
-          <Pressable
-            onPress={() => router.replace('/praktikan')}
-            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.backBtnText}>Kembali</Text>
-          </Pressable>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+        <View style={styles.guardWrap}>
+          <StateView
+            kind="empty"
+            title="Sesi tidak ditemukan"
+            message="Data sesi praktikum ini tidak tersedia."
+            actionLabel="Kembali"
+            onAction={() => router.replace('/praktikan')}
+          />
         </View>
       </SafeAreaView>
     );
@@ -103,199 +110,340 @@ export default function PraktikanSessionDetailScreen() {
 
   if (!isPraktikan || !currentUser) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.guard}>
-          <Text style={styles.guardTitle}>Masuk sebagai praktikan</Text>
-          <Text style={styles.guardSubtitle}>
-            Pilih akun praktikan terlebih dahulu untuk melakukan presensi.
-          </Text>
-          <Pressable
-            onPress={() => router.replace('/')}
-            style={({ pressed }) => [styles.guardBtn, pressed && styles.pressed]}
-          >
-            <Text style={styles.guardBtnText}>Pilih Akun</Text>
-          </Pressable>
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+        <View style={styles.guardWrap}>
+          <StateView
+            kind="unauthorized"
+            title="Masuk sebagai praktikan"
+            message="Pilih akun praktikan terlebih dahulu untuk melakukan presensi."
+            actionLabel="Pilih Akun"
+            onAction={() => router.replace('/')}
+          />
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.container}>
-          {feedback ? (
-            <View
-              style={[
-                styles.noticeBox,
-                feedback.tone === 'success'
-                  ? styles.noticeSuccess
-                  : styles.noticeError,
-              ]}
-            >
+          {/* Session Details Card */}
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.headerRow}>
               <Text
                 style={[
-                  styles.noticeText,
-                  feedback.tone === 'success'
-                    ? styles.noticeTextSuccess
-                    : styles.noticeTextError,
+                  styles.classBadge,
+                  { backgroundColor: colors.sage, color: colors.sageInk },
                 ]}
               >
-                {feedback.text}
+                {session.className}
               </Text>
-            </View>
-          ) : null}
-
-          <View style={styles.card}>
-            <View style={styles.headerRow}>
-              <Text style={styles.classBadge}>{session.className}</Text>
               <StatusBadge status={session.status} />
             </View>
 
-            <Text style={styles.title}>{session.practicalName}</Text>
+            <Text style={[styles.title, { color: colors.ink }]}>
+              {session.practicalName}
+            </Text>
 
-            <View style={styles.infoList}>
+            <View
+              style={[styles.infoList, { borderTopColor: colors.border }]}
+            >
               <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Tanggal</Text>
-                <Text style={styles.infoValue}>
+                <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                  Tanggal
+                </Text>
+                <Text style={[styles.infoValue, { color: colors.ink }]}>
                   {formatIndonesianDate(session.date)}
                 </Text>
               </View>
               <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Waktu</Text>
-                <Text style={styles.infoValue}>
+                <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                  Waktu
+                </Text>
+                <Text style={[styles.infoValue, { color: colors.ink }]}>
                   {session.startTime} – {session.endTime} WIB
                 </Text>
               </View>
               <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Ruangan</Text>
-                <Text style={styles.infoValue}>{session.room ?? '-'}</Text>
+                <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                  Ruangan
+                </Text>
+                <Text style={[styles.infoValue, { color: colors.ink }]}>
+                  {session.room ?? '-'}
+                </Text>
               </View>
               <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Asisten</Text>
-                <Text style={styles.infoValue}>
+                <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                  Asprak
+                </Text>
+                <Text style={[styles.infoValue, { color: colors.ink }]}>
                   {session.assistantName ?? '-'}
                 </Text>
               </View>
             </View>
 
             {isParticipant === false ? (
-              <View style={styles.warningBox}>
-                <Text style={styles.warningText}>
+              <View
+                style={[
+                  styles.warningBox,
+                  { backgroundColor: colors.warningBg },
+                ]}
+              >
+                <Text style={[styles.warningText, { color: colors.warningInk }]}>
                   Anda tidak terdaftar sebagai peserta sesi ini. Presensi tetap
-                  dapat dicoba, namun asisten mungkin tidak mengikutsertakan
+                  dapat dicoba, namun asprak mungkin tidak mengikutsertakan
                   Anda.
                 </Text>
               </View>
             ) : null}
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Presensi</Text>
+          {/* Attendance Card */}
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              Presensi
+            </Text>
 
             {myRecord ? (
-              <View style={styles.checkedInBox}>
-                <Text style={styles.checkedInTitle}>Sudah presensi</Text>
-                <Text style={styles.checkedInTime}>
+              <View
+                style={[
+                  styles.checkedInBox,
+                  { backgroundColor: colors.success },
+                ]}
+              >
+                <View style={styles.checkedInTop}>
+                  <Text
+                    style={[
+                      styles.checkedInTitle,
+                      { color: colors.successInk },
+                    ]}
+                  >
+                    Sudah Presensi
+                  </Text>
+                  {myRecord.status === 'excused' ? (
+                    <StatusPill label="Izin" tone="lavender" />
+                  ) : myRecord.timing === 'late' ? (
+                    <StatusPill
+                      label={`Terlambat ${myRecord.lateMinutes ?? 0}m`}
+                      tone="danger"
+                    />
+                  ) : (
+                    <StatusPill label="Tepat Waktu" tone="success" />
+                  )}
+                </View>
+                <Text
+                  style={[styles.checkedInTime, { color: colors.successInk }]}
+                >
                   {formatCheckInTime(myRecord.checkedInAt)}
                 </Text>
-                <Text style={styles.checkedInSub}>
+                <Text
+                  style={[styles.checkedInSub, { color: colors.successInk }]}
+                >
                   Kehadiran Anda tercatat pada sesi ini.
                 </Text>
               </View>
-            ) : hasPermissionForSession ? (
-              <View style={styles.infoBox}>
-                <Text style={styles.infoBoxTitle}>Pengajuan izin tercatat</Text>
-                <Text style={styles.infoBoxSub}>
-                  Anda sudah mengajukan izin untuk sesi ini. Presensi tidak dapat dilakukan.
+            ) : hasActivePermissionForSession ? (
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Pengajuan izin tercatat
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  Anda sudah mengajukan izin yang sedang menunggu atau disetujui
+                  untuk sesi ini. Presensi tidak perlu dilakukan.
                 </Text>
               </View>
             ) : session.status === 'upcoming' ? (
-              <View style={styles.infoBox}>
-                <Text style={styles.infoBoxTitle}>Sesi belum dibuka</Text>
-                <Text style={styles.infoBoxSub}>
-                  Asisten belum membuka presensi. Tombol presensi akan aktif
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Sesi belum dibuka
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  Asprak belum membuka presensi. Tombol presensi akan aktif
                   begitu sesi dibuka.
                 </Text>
               </View>
             ) : session.status === 'closed' ? (
-              <View style={styles.infoBox}>
-                <Text style={styles.infoBoxTitle}>Sesi sudah ditutup</Text>
-                <Text style={styles.infoBoxSub}>
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Sesi sudah ditutup
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
                   Masa presensi untuk sesi ini telah berakhir.
                 </Text>
               </View>
             ) : (
-              <Pressable
-                disabled={!canCheckIn}
-                onPress={handlePresensi}
-                style={({ pressed }) => [
-                  styles.presensiBtn,
-                  !canCheckIn && styles.presensiBtnDisabled,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.presensiBtnText,
-                    !canCheckIn && styles.presensiBtnTextDisabled,
+              <>
+                {hasRejectedPermissionForSession ? (
+                  <View
+                    style={[
+                      styles.warningBox,
+                      { backgroundColor: colors.warningBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.warningText,
+                        { color: colors.warningInk },
+                      ]}
+                    >
+                      Pengajuan izin sebelumnya ditolak. Anda masih dapat
+                      melakukan presensi selama sesi dibuka.
+                    </Text>
+                  </View>
+                ) : null}
+                <Pressable
+                  disabled={!canCheckIn}
+                  onPress={handlePresensi}
+                  style={({ pressed }) => [
+                    styles.presensiBtn,
+                    { backgroundColor: colors.yellow },
+                    !canCheckIn && styles.btnDisabled,
+                    pressed && styles.pressed,
                   ]}
                 >
-                  Lakukan Presensi
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[styles.presensiBtnText, { color: colors.yellowInk }]}
+                  >
+                    Lakukan Presensi Lokasi
+                  </Text>
+                </Pressable>
+              </>
             )}
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Ajukan Izin</Text>
-            {!canSubmitPermission ? (
-              <View style={styles.infoBox}>
-                <Text style={styles.infoBoxTitle}>
-                  {session?.status === 'upcoming'
+          {/* Permission Card */}
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              Ajukan Izin
+            </Text>
+            {myRecord ? (
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Presensi sudah tercatat
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  Anda sudah tercatat hadir pada sesi ini sehingga tidak perlu
+                  mengajukan izin.
+                </Text>
+              </View>
+            ) : hasActivePermissionForSession ? (
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  Pengajuan izin sudah tercatat
+                </Text>
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  Anda sudah memiliki pengajuan izin yang sedang menunggu atau
+                  telah disetujui untuk sesi ini.
+                </Text>
+              </View>
+            ) : !canSubmitPermission ? (
+              <View
+                style={[styles.infoBox, { backgroundColor: colors.cardAlt }]}
+              >
+                <Text style={[styles.infoBoxTitle, { color: colors.ink }]}>
+                  {session.status === 'upcoming'
                     ? 'Pengajuan izin tidak tersedia'
                     : 'Sesi sudah ditutup'}
                 </Text>
-                <Text style={styles.infoBoxSub}>
-                  {session?.status === 'upcoming'
+                <Text style={[styles.infoBoxSub, { color: colors.muted }]}>
+                  {session.status === 'upcoming'
                     ? 'Pengajuan izin hanya dapat dilakukan saat sesi dibuka.'
                     : 'Sesi sudah ditutup. Pengajuan izin tidak dapat dilakukan.'}
                 </Text>
               </View>
             ) : (
               <>
-                <Text style={styles.permissionHelp}>
-                  Tulis alasan ketidakhadiran. Sistem memberi klasifikasi AI sebagai informasi pendukung;
-                  keputusan akhir tetap oleh asisten.
+                <Text style={[styles.permissionHelp, { color: colors.muted }]}>
+                  Tulis alasan ketidakhadiran. Sistem memberi klasifikasi AI
+                  sebagai informasi pendukung; keputusan akhir tetap oleh
+                  asprak.
                 </Text>
-                <Text style={styles.permissionLabel}>
-                  Alasan Izin<Text style={styles.requiredMark}> *</Text>
+                <Text style={[styles.permissionLabel, { color: colors.ink }]}>
+                  Alasan Izin<Text style={{ color: colors.danger }}> *</Text>
                 </Text>
                 <TextInput
                   value={permissionReason}
                   onChangeText={setPermissionReason}
                   placeholder="Contoh: sedang sakit dan perlu istirahat"
+                  placeholderTextColor={colors.muted}
                   multiline
                   editable={!permissionSubmitting}
-                  style={styles.permissionInput}
+                  style={[
+                    styles.permissionInput,
+                    {
+                      backgroundColor: colors.cardAlt,
+                      borderColor: colors.border,
+                      color: colors.ink,
+                    },
+                  ]}
                 />
                 {permissionFeedback ? (
-                  <Text style={styles.permissionFeedback}>{permissionFeedback}</Text>
+                  <View
+                    style={[
+                      styles.feedbackBanner,
+                      { backgroundColor: colors.yellowSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.feedbackText,
+                        { color: colors.yellowSoftInk },
+                      ]}
+                    >
+                      {permissionFeedback}
+                    </Text>
+                  </View>
                 ) : null}
                 <Pressable
                   onPress={handleSubmitPermission}
                   disabled={permissionSubmitting || !permissionReason.trim()}
                   style={({ pressed }) => [
-                    styles.permissionBtn,
-                    (permissionSubmitting || !permissionReason.trim()) && styles.presensiBtnDisabled,
+                    styles.presensiBtn,
+                    { backgroundColor: colors.yellow },
+                    (permissionSubmitting || !permissionReason.trim()) &&
+                      styles.btnDisabled,
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.presensiBtnText}>
-                    {permissionSubmitting ? 'Mengirim...' : 'Kirim Pengajuan Izin'}
+                  <Text
+                    style={[
+                      styles.presensiBtnText,
+                      { color: colors.yellowInk },
+                    ]}
+                  >
+                    {permissionSubmitting
+                      ? 'Mengirim...'
+                      : 'Kirim Pengajuan Izin'}
                   </Text>
                 </Pressable>
               </>
@@ -308,258 +456,68 @@ export default function PraktikanSessionDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F2F1ED',
-  },
-  scrollContent: {
-    padding: 24,
-    alignItems: 'center',
-  },
-  container: {
-    width: '100%',
-    maxWidth: 640,
-    gap: 14,
-  },
-  noticeBox: {
-    borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-  },
-  noticeSuccess: {
-    backgroundColor: '#DCFCE7',
-    borderColor: '#BBF7D0',
-  },
-  noticeError: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  noticeText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  noticeTextSuccess: {
-    color: '#166534',
-  },
-  noticeTextError: {
-    color: '#991B1B',
-  },
+  safeArea: { flex: 1 },
+  guardWrap: { flex: 1, justifyContent: 'center', padding: 24 },
+  scrollContent: { padding: 20, paddingBottom: 28, alignItems: 'center' },
+  container: { width: '100%', maxWidth: 640, gap: 16 },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 16,
+    borderRadius: radius.xl,
+    padding: 20,
+    gap: 12,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
-  },
-  classBadge: {
-    backgroundColor: '#EFF6FF',
-    color: '#1D4ED8',
-    fontSize: 12,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#232420',
-    marginBottom: 14,
-  },
-  infoList: {
-    borderTopWidth: 1,
-    borderColor: '#F1F5F9',
-    paddingTop: 12,
     gap: 8,
   },
-  infoItem: {
+  classBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  title: { fontSize: 20, fontWeight: '700' },
+  infoList: { borderTopWidth: 1, paddingTop: 12, gap: 8 },
+  infoItem: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  infoLabel: { fontSize: 13 },
+  infoValue: { fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
+  warningBox: { borderRadius: radius.md, padding: 12 },
+  warningText: { fontSize: 12, lineHeight: 18 },
+  sectionTitle: { fontSize: 16, fontWeight: '700' },
+  checkedInBox: { borderRadius: radius.md, padding: 16, gap: 6 },
+  checkedInTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
+    alignItems: 'center',
   },
-  infoLabel: {
-    fontSize: 13,
-    color: '#64748B',
-  },
-  infoValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1E293B',
-    flex: 1,
-    textAlign: 'right',
-  },
-  warningBox: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 8,
-    padding: 10,
-    marginTop: 14,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  warningText: {
-    fontSize: 12,
-    color: '#92400E',
-    lineHeight: 17,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 12,
-  },
+  checkedInTitle: { fontSize: 14, fontWeight: '700' },
+  checkedInTime: { fontSize: 24, fontWeight: '800' },
+  checkedInSub: { fontSize: 12, opacity: 0.9 },
+  infoBox: { borderRadius: radius.md, padding: 14, gap: 4 },
+  infoBoxTitle: { fontSize: 14, fontWeight: '700' },
+  infoBoxSub: { fontSize: 12, lineHeight: 18 },
   presensiBtn: {
-    backgroundColor: '#FFC332',
+    minHeight: 50,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 13,
-    borderRadius: 28,
-    alignItems: 'center',
   },
-  presensiBtnDisabled: {
-    backgroundColor: '#E2E8F0',
-  },
-  presensiBtnText: {
-    color: '#232420',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  presensiBtnTextDisabled: {
-    color: '#64748B',
-  },
-  permissionHelp: {
-    color: '#64748B',
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 10,
-  },
-  permissionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#334155',
-    marginBottom: 4,
-  },
-  requiredMark: {
-    color: '#DC2626',
-  },
+  presensiBtnText: { fontSize: 14, fontWeight: '700' },
+  btnDisabled: { opacity: 0.45 },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.975 }] },
+  permissionHelp: { fontSize: 12, lineHeight: 18 },
+  permissionLabel: { fontSize: 13, fontWeight: '600' },
   permissionInput: {
-    minHeight: 84,
+    minHeight: 92,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    padding: 12,
-    color: '#1E293B',
+    padding: 14,
+    fontSize: 13,
     textAlignVertical: 'top',
-    marginBottom: 10,
   },
-  permissionFeedback: {
-    color: '#475569',
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 10,
-  },
-  permissionBtn: {
-    backgroundColor: '#7C3AED',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  checkedInBox: {
-    backgroundColor: '#DCFCE7',
-    borderRadius: 10,
-    padding: 14,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-  },
-  checkedInTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#166534',
-  },
-  checkedInTime: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#14532D',
-    marginTop: 4,
-  },
-  checkedInSub: {
-    fontSize: 12,
-    color: '#166534',
-    marginTop: 4,
-  },
-  infoBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  infoBoxTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  infoBoxSub: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 4,
-    lineHeight: 17,
-  },
-  notFound: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    gap: 12,
-  },
-  notFoundText: {
-    fontSize: 15,
-    color: '#475569',
-  },
-  backBtn: {
-    backgroundColor: '#2563EB',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  backBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  guard: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 10,
-  },
-  guardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  guardSubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  guardBtn: {
-    backgroundColor: '#2563EB',
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 10,
-    marginTop: 6,
-  },
-  guardBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+  feedbackBanner: { borderRadius: radius.md, padding: 12 },
+  feedbackText: { fontSize: 12, fontWeight: '600', lineHeight: 18 },
 });
