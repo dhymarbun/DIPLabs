@@ -180,6 +180,14 @@ export default function AsistenSessionDetailScreen() {
                   {session.startTime} – {session.endTime} WIB
                 </Text>
               </View>
+              {session.openedAt ? (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Dibuka Pada</Text>
+                  <Text style={styles.infoValue}>
+                    {formatCheckInTime(session.openedAt)} WIB
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Ruangan</Text>
                 <Text style={styles.infoValue}>{session.room ?? '-'}</Text>

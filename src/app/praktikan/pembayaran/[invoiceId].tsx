@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Pressable,
+  RefreshControl,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -44,6 +46,7 @@ export default function PraktikanPaymentDetailScreen() {
 
   const [startingPayment, setStartingPayment] = useState(false);
   const [pollingStatus, setPollingStatus] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeSession, setActiveSession] =
     useState<CreatePaymentResponse | null>(null);
   const [polledTx, setPolledTx] = useState<PaymentTransaction | null>(null);
@@ -51,6 +54,7 @@ export default function PraktikanPaymentDetailScreen() {
     message: string;
     isError: boolean;
   } | null>(null);
+  const pollInFlightRef = useRef(false);
 
   const invoice = useMemo(
     () => myInvoices.find((inv) => inv.id === invoiceId),
@@ -79,6 +83,100 @@ export default function PraktikanPaymentDetailScreen() {
     invoice?.latestTransactionId ??
     invoiceTransactions[0]?.id ??
     null;
+
+  const isPendingPayment =
+    invoice?.status === 'pending' && Boolean(latestTransactionId);
+
+  const verifyStatus = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!latestTransactionId || pollInFlightRef.current) return;
+      const silent = options?.silent ?? false;
+      pollInFlightRef.current = true;
+      if (!silent) {
+        setPollingStatus(true);
+        setFeedback(null);
+      }
+      try {
+        const tx = await pollStatus(latestTransactionId);
+        setPolledTx(tx);
+        if (tx.status === 'success') {
+          setFeedback({
+            message:
+              'Pembayaran telah diverifikasi berhasil oleh server Midtrans Sandbox.',
+            isError: false,
+          });
+        } else if (tx.status === 'failed') {
+          setFeedback({
+            message:
+              tx.failureReason ||
+              'Pembayaran gagal atau kedaluwarsa. Anda dapat memulai transaksi baru.',
+            isError: true,
+          });
+        } else if (!silent) {
+          setFeedback({
+            message:
+              'Status pembayaran masih menunggu penyelesaian di Midtrans Sandbox.',
+            isError: false,
+          });
+        }
+      } catch (err) {
+        if (!silent) {
+          setFeedback({
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Gagal memeriksa status pembayaran ke server.',
+            isError: true,
+          });
+        }
+      } finally {
+        pollInFlightRef.current = false;
+        if (!silent) {
+          setPollingStatus(false);
+        }
+      }
+    },
+    [latestTransactionId, pollStatus]
+  );
+
+  // Automatic verification while payment is pending: on mount/change, every 4s, and when returning from Midtrans browser.
+  useEffect(() => {
+    if (!isPendingPayment) return;
+
+    void verifyStatus({ silent: true });
+
+    const intervalId = setInterval(() => {
+      void verifyStatus({ silent: true });
+    }, 4000);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void verifyStatus({ silent: true });
+      }
+    });
+
+    return () => {
+      clearInterval(intervalId);
+      appStateSub.remove();
+    };
+  }, [isPendingPayment, verifyStatus]);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      refresh();
+      if (
+        latestTransactionId &&
+        invoice &&
+        invoice.status !== 'paid' &&
+        invoice.status !== 'waived'
+      ) {
+        await verifyStatus({ silent: false });
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  }, [invoice, latestTransactionId, refresh, verifyStatus]);
 
   if (!authUser || authUser.role !== 'praktikan') {
     return (
@@ -144,7 +242,9 @@ export default function PraktikanPaymentDetailScreen() {
 
   const statusMeta = INVOICE_STATUS_META[invoice.status];
   const canStartPayment =
-    invoice.status === 'unpaid' || invoice.status === 'failed';
+    invoice.status === 'unpaid' ||
+    invoice.status === 'failed' ||
+    invoice.status === 'pending';
 
   const handleOpenRedirectUrl = async (url: string) => {
     try {
@@ -195,43 +295,7 @@ export default function PraktikanPaymentDetailScreen() {
   };
 
   const handlePollStatus = async () => {
-    if (!latestTransactionId) return;
-    setPollingStatus(true);
-    setFeedback(null);
-    try {
-      const tx = await pollStatus(latestTransactionId);
-      setPolledTx(tx);
-      if (tx.status === 'success') {
-        setFeedback({
-          message:
-            'Pembayaran telah diverifikasi berhasil oleh server Midtrans Sandbox.',
-          isError: false,
-        });
-      } else if (tx.status === 'failed') {
-        setFeedback({
-          message:
-            tx.failureReason ||
-            'Pembayaran gagal atau kedaluwarsa. Anda dapat memulai transaksi baru.',
-          isError: true,
-        });
-      } else {
-        setFeedback({
-          message:
-            'Status pembayaran masih menunggu verifikasi webhook Midtrans Sandbox.',
-          isError: false,
-        });
-      }
-    } catch (err) {
-      setFeedback({
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Gagal memeriksa status pembayaran ke server.',
-        isError: true,
-      });
-    } finally {
-      setPollingStatus(false);
-    }
+    await verifyStatus({ silent: false });
   };
 
   return (
@@ -239,6 +303,15 @@ export default function PraktikanPaymentDetailScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.yellow}
+            colors={[colors.yellow]}
+            progressBackgroundColor={colors.card}
+          />
+        }
       >
         <View style={styles.container}>
           {feedback ? (
@@ -412,7 +485,9 @@ export default function PraktikanPaymentDetailScreen() {
                     >
                       {invoice.status === 'failed'
                         ? 'Coba Bayar Ulang via Midtrans Sandbox'
-                        : 'Bayar via Midtrans Sandbox'}
+                        : invoice.status === 'pending'
+                          ? 'Lanjutkan / Bayar Ulang via Midtrans'
+                          : 'Bayar via Midtrans Sandbox'}
                     </Text>
                   )}
                 </Pressable>
@@ -440,7 +515,9 @@ export default function PraktikanPaymentDetailScreen() {
               </View>
             )}
 
-            {latestTransactionId ? (
+            {latestTransactionId &&
+            invoice.status !== 'paid' &&
+            invoice.status !== 'waived' ? (
               <Pressable
                 disabled={pollingStatus}
                 onPress={handlePollStatus}
@@ -461,6 +538,13 @@ export default function PraktikanPaymentDetailScreen() {
                   </Text>
                 )}
               </Pressable>
+            ) : null}
+
+            {isPendingPayment ? (
+              <Text style={[styles.autoPollHint, { color: colors.muted }]}>
+                Status diperiksa otomatis setiap beberapa detik. Anda juga bisa
+                tarik layar ke bawah atau tekan tombol di atas untuk cek langsung.
+              </Text>
             ) : null}
 
             {polledTx ? (
@@ -631,6 +715,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   outlineBtnText: { fontSize: 13, fontWeight: '700' },
+  autoPollHint: { fontSize: 12, lineHeight: 17, textAlign: 'center' },
   btnDisabled: { opacity: 0.5 },
   polledBox: { borderRadius: radius.md, padding: 14, gap: 6 },
   polledTitle: { fontSize: 13, fontWeight: '700' },

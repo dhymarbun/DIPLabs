@@ -137,7 +137,9 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   const pollStatus = useCallback(
     async (transactionId: string): Promise<PaymentTransaction> => {
       try {
-        const result = await pollPaymentStatus(transactionId);
+        const result = await pollPaymentStatus(transactionId, {
+          maxAttempts: 1,
+        });
         if (result.status === 'pending') {
           setWebhookUnavailable(true);
         } else {

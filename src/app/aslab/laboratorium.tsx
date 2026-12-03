@@ -36,8 +36,8 @@ type TabKey = 'labs' | 'praktikan' | 'asprak';
 
 export default function AslabLaboratoryManagementScreen() {
   const router = useRouter();
-  const { colors, setBottomNavHidden } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark, setBottomNavHidden } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const { authUser } = useAuth();
   const { students } = useAttendance();
   const {
@@ -863,7 +863,7 @@ export default function AslabLaboratoryManagementScreen() {
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   centered: { flex: 1, justifyContent: 'center', padding: 24 },
   scrollContent: { padding: 20, paddingBottom: 40, alignItems: 'center' },
@@ -890,15 +890,15 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   pageTitle: { fontSize: 24, fontWeight: '700', color: colors.ink },
   tabsRow: {
     flexDirection: 'row',
-    backgroundColor: colors.sage,
-    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
     padding: 4,
-    gap: 4,
+    gap: 2,
   },
-  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: radius.md, alignItems: 'center' },
-  tabBtnActive: { backgroundColor: colors.card },
+  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center' },
+  tabBtnActive: { backgroundColor: isDark ? colors.yellowSoft : colors.yellow },
   tabText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  tabTextActive: { color: colors.ink, fontWeight: '700' },
+  tabTextActive: { color: isDark ? colors.yellowSoftInk : colors.yellowInk, fontWeight: '700' },
   feedbackBox: {
     backgroundColor: colors.success,
     borderRadius: radius.md,

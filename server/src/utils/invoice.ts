@@ -34,6 +34,7 @@ export async function processAttendanceCreation(sessionId: string, studentId: st
     {
       date: String(session.date || ''),
       startTime: String(session.startTime || ''),
+      openedAt: session.openedAt ? String(session.openedAt) : undefined,
     },
     graceMinutes
   );

@@ -14,15 +14,17 @@ import { formatIndonesianDate } from '../../components/asprak/SessionCard';
 import { StateView } from '../../components/shared/StateView';
 import { StatusPill } from '../../components/shared/StatusPill';
 import { useAttendance } from '../../context/AttendanceContext';
+import { useLaboratoryManagement } from '../../context/LaboratoryManagementContext';
 import { usePermissions } from '../../context/PermissionContext';
 import { useTheme } from '../../context/ThemeContext';
 import { formatCheckInTime } from './riwayat';
-import { radius } from '../../theme/tokens';
+import { formatRupiah, radius } from '../../theme/tokens';
 
 export default function PraktikanSessionDetailScreen() {
   const router = useRouter();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const { currentUser, sessions, getAttendanceForStudent } = useAttendance();
+  const { laboratories } = useLaboratoryManagement();
   const { submitPermission, myPermissions } = usePermissions();
   const { colors } = useTheme();
 
@@ -36,6 +38,16 @@ export default function PraktikanSessionDetailScreen() {
     () => sessions.find((s) => s.id === sessionId),
     [sessions, sessionId]
   );
+
+  const laboratory = useMemo(() => {
+    if (!session) return undefined;
+    return laboratories.find(
+      (lab) =>
+        (session.labId && lab.id === session.labId) ||
+        (lab.room && lab.room.toLowerCase() === (session.room ?? '').toLowerCase()) ||
+        lab.name.toLowerCase() === (session.room ?? '').toLowerCase()
+    );
+  }, [laboratories, session]);
 
   const myRecord = useMemo(() => {
     if (!currentUser || !session) return undefined;
@@ -174,6 +186,16 @@ export default function PraktikanSessionDetailScreen() {
                   {session.startTime} – {session.endTime} WIB
                 </Text>
               </View>
+              {session.openedAt ? (
+                <View style={styles.infoItem}>
+                  <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                    Dibuka Pada
+                  </Text>
+                  <Text style={[styles.infoValue, { color: colors.ink }]}>
+                    {formatCheckInTime(session.openedAt)} WIB
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.infoItem}>
                 <Text style={[styles.infoLabel, { color: colors.muted }]}>
                   Ruangan
@@ -190,6 +212,28 @@ export default function PraktikanSessionDetailScreen() {
                   {session.assistantName ?? '-'}
                 </Text>
               </View>
+              {laboratory ? (
+                <>
+                  <View style={styles.infoItem}>
+                    <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                      Toleransi
+                    </Text>
+                    <Text style={[styles.infoValue, { color: colors.ink }]}>
+                      {laboratory.lateGraceMinutes} menit
+                    </Text>
+                  </View>
+                  <View style={styles.infoItem}>
+                    <Text style={[styles.infoLabel, { color: colors.muted }]}>
+                      Denda Terlambat
+                    </Text>
+                    <Text style={[styles.infoValue, { color: colors.ink }]}>
+                      {laboratory.lateFeeAmount > 0
+                        ? formatRupiah(laboratory.lateFeeAmount)
+                        : 'Tidak ada'}
+                    </Text>
+                  </View>
+                </>
+              ) : null}
             </View>
 
             {isParticipant === false ? (

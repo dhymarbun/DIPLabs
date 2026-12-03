@@ -58,6 +58,7 @@ export type PracticumSession = {
   assistantId?: string;
   assistantName?: string;
   status: SessionStatus;
+  openedAt?: string;
   participantIds?: string[];
 };
 

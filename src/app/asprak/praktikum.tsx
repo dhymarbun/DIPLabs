@@ -72,6 +72,15 @@ function shiftTime(value: string, offsetMinutes: number): string {
   return minutesToTime(timeToMinutes(value) + offsetMinutes);
 }
 
+function getDefaultSessionTimes(): { startTime: string; endTime: string } {
+  const now = new Date();
+  const startTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return {
+    startTime,
+    endTime: shiftTime(startTime, 120),
+  };
+}
+
 export default function ManagePracticumScreen() {
   const router = useRouter();
   const { authUser } = useAuth();
@@ -99,8 +108,8 @@ function ManagePracticumContent() {
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
   const { authUser } = useAuth();
-  const { colors, setBottomNavHidden } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark, setBottomNavHidden } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const isAslabUser = authUser?.role === 'aslab';
   const {
     sessions, classes, participants, students, addSession, updateSession,
@@ -172,8 +181,8 @@ function ManagePracticumContent() {
   const [className, setClassName] = useState<string>('');
   const [classPickerTarget, setClassPickerTarget] = useState<'session' | 'participant' | 'laboratory' | null>(null);
   const [date, setDate] = useState<string>(() => getTodayDateString());
-  const [startTime, setStartTime] = useState<string>('08:00');
-  const [endTime, setEndTime] = useState<string>('10:00');
+  const [startTime, setStartTime] = useState<string>(() => getDefaultSessionTimes().startTime);
+  const [endTime, setEndTime] = useState<string>(() => getDefaultSessionTimes().endTime);
   const [room, setRoom] = useState<string>('Lab Dasar 2');
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
 
@@ -334,12 +343,13 @@ function ManagePracticumContent() {
   }, [classes, selectedClassId]);
 
   const resetSessionForm = () => {
+    const defaultTimes = getDefaultSessionTimes();
     setEditingSessionId(null);
     setPracticalName('');
     setClassName(classes[0]?.name ?? '');
     setDate(getTodayDateString());
-    setStartTime('08:00');
-    setEndTime('10:00');
+    setStartTime(defaultTimes.startTime);
+    setEndTime(defaultTimes.endTime);
     setRoom('Lab Dasar 2');
     setSelectedLabId(null);
   };
@@ -1137,7 +1147,7 @@ function ManagePracticumContent() {
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+const makeStyles = (colors: ThemeColors, isDark = true) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.canvas },
   scrollContent: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32, alignItems: 'center' },
   container: { width: '100%', maxWidth: 640, gap: 16 },
@@ -1162,11 +1172,11 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12 },
   guardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  tabsRow: { flexDirection: 'row', backgroundColor: colors.sage, borderRadius: 14, padding: 4, gap: 4 },
-  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 14, alignItems: 'center' },
-  tabBtnActive: { backgroundColor: colors.card },
+  tabsRow: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 999, padding: 4, gap: 2 },
+  tabBtn: { flex: 1, paddingVertical: 10, borderRadius: 999, alignItems: 'center' },
+  tabBtnActive: { backgroundColor: isDark ? colors.yellowSoft : colors.yellow },
   tabText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  tabTextActive: { color: colors.ink, fontWeight: '700' },
+  tabTextActive: { color: isDark ? colors.yellowSoftInk : colors.yellowInk, fontWeight: '700' },
   feedbackBox: { backgroundColor: colors.success, borderColor: colors.success, borderWidth: 1, borderRadius: 14, padding: 12 },
   feedbackErrorBox: { backgroundColor: colors.rose, borderColor: colors.rose },
   feedbackText: { fontSize: 13, color: colors.successInk, fontWeight: '600' },

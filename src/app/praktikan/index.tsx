@@ -101,6 +101,18 @@ export default function PraktikanHomeScreen() {
     [myRecords]
   );
 
+  const activePermissionBySession = useMemo(() => {
+    const map = new Map<string, 'approved' | 'pending'>();
+    for (const p of myPermissions) {
+      if (p.status === 'approved') {
+        map.set(p.sessionId, 'approved');
+      } else if (p.status === 'pending' && !map.has(p.sessionId)) {
+        map.set(p.sessionId, 'pending');
+      }
+    }
+    return map;
+  }, [myPermissions]);
+
   const totalHistoryCount = useMemo(() => {
     const seen = new Set(myRecords.map((r) => r.sessionId));
     for (const p of myPermissions) {
@@ -113,15 +125,36 @@ export default function PraktikanHomeScreen() {
 
   const todayIso = getTodayLocalIso();
 
-  const openSessions = useMemo(
-    () => baseSessions.filter((s) => s.status === 'open'),
-    [baseSessions]
-  );
+  const openSessions = useMemo(() => {
+    return baseSessions
+      .filter((s) => s.status === 'open')
+      .sort((a, b) => {
+        const aPending =
+          !attendedSessionIds.has(a.id) && !activePermissionBySession.has(a.id)
+            ? 0
+            : 1;
+        const bPending =
+          !attendedSessionIds.has(b.id) && !activePermissionBySession.has(b.id)
+            ? 0
+            : 1;
+        if (aPending !== bPending) return aPending - bPending;
+        return `${b.date}T${b.startTime}`.localeCompare(`${a.date}T${a.startTime}`);
+      });
+  }, [baseSessions, attendedSessionIds, activePermissionBySession]);
 
   const todaySessions = useMemo(() => {
-    const statusOrder = { open: 0, upcoming: 1, closed: 2 } as const;
     const now = new Date();
     const nowHHmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const rankOf = (s: (typeof baseSessions)[number]) => {
+      if (s.status === 'open') {
+        const done =
+          attendedSessionIds.has(s.id) || activePermissionBySession.has(s.id);
+        return done ? 1 : 0;
+      }
+      if (s.status === 'upcoming') return 2;
+      return 3;
+    };
 
     return baseSessions
       .filter((s) => {
@@ -131,11 +164,11 @@ export default function PraktikanHomeScreen() {
         return true;
       })
       .sort((a, b) => {
-        const diff = statusOrder[a.status] - statusOrder[b.status];
+        const diff = rankOf(a) - rankOf(b);
         if (diff !== 0) return diff;
-        return a.startTime.localeCompare(b.startTime);
+        return b.startTime.localeCompare(a.startTime);
       });
-  }, [baseSessions, todayIso]);
+  }, [baseSessions, todayIso, attendedSessionIds, activePermissionBySession]);
 
   const unpaidSummary = useMemo(() => {
     const unpaid = myInvoices.filter(
@@ -462,6 +495,7 @@ export default function PraktikanHomeScreen() {
               <View style={styles.sessionList}>
                 {todaySessions.map((session, index) => {
                   const isAttended = attendedSessionIds.has(session.id);
+                  const activePerm = activePermissionBySession.get(session.id);
                   const statusText =
                     session.status === 'open'
                       ? 'Dibuka'
@@ -476,12 +510,18 @@ export default function PraktikanHomeScreen() {
                         : colors.muted;
                   const presenceText = isAttended
                     ? 'Sudah Presensi'
-                    : session.status === 'open'
-                      ? 'Belum Presensi'
-                      : null;
+                    : activePerm === 'approved'
+                      ? 'Izin'
+                      : activePerm === 'pending'
+                        ? 'Izin Menunggu'
+                        : session.status === 'open'
+                          ? 'Belum Presensi'
+                          : null;
                   const presenceColor = isAttended
                     ? colors.successInk
-                    : colors.warningInk;
+                    : activePerm
+                      ? colors.lavenderInk
+                      : colors.warningInk;
 
                   return (
                     <Pressable

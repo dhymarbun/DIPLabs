@@ -1,7 +1,12 @@
 import express from 'express';
 import { getAuth } from 'firebase-admin/auth';
 import { db, COLLECTIONS, orderIdFor, invoiceDocId } from '../lib/firestore';
-import { createSnapClient, mapStatus, verifySignature } from '../lib/midtrans';
+import {
+  createSnapClient,
+  fetchMidtransTransactionStatus,
+  mapStatus,
+  verifySignature,
+} from '../lib/midtrans';
 import { nowIso } from '../lib/time';
 
 const router = express.Router();
@@ -53,6 +58,30 @@ router.post('/midtrans/create', async (req, res) => {
     return;
   }
 
+  // If there is already a pending transaction, verify with Midtrans first so a paid order cannot be double-charged.
+  if (status === 'pending' && typeof invoice.latestTransactionId === 'string' && invoice.latestTransactionId) {
+    const prevOrderId = invoice.latestTransactionId;
+    const prevRef = db.collection(COLLECTIONS.paymentTransactions).doc(prevOrderId);
+    const prevSnap = await prevRef.get();
+    if (prevSnap.exists) {
+      const liveStatus = await fetchMidtransTransactionStatus(prevOrderId);
+      if (liveStatus?.transaction_status) {
+        const mapped = mapStatus(liveStatus.transaction_status, liveStatus.fraud_status);
+        if (mapped === 'success') {
+          await applyVerifiedStatus(
+            prevRef,
+            prevSnap.data() as Record<string, unknown>,
+            'success',
+            liveStatus.transaction_status,
+            liveStatus.transaction_time
+          );
+          res.status(400).json({ error: 'Tagihan ini sudah terverifikasi lunas di Midtrans.' });
+          return;
+        }
+      }
+    }
+  }
+
   const amount = Number(invoice.amount);
   if (!amount || amount <= 0) {
     res.status(400).json({ error: 'Nominal tagihan tidak valid.' });
@@ -67,7 +96,7 @@ router.post('/midtrans/create', async (req, res) => {
   try {
     const charge = await snap.createTransaction({
       transaction_details: { order_id: orderId, gross_amount: amount },
-      item_details: [{ id: invoiceId, price: amount, quantity: 1, name: 'Denda Keterlambatan' }],
+      item_details: [{ id: invoiceId.slice(0, 50), price: amount, quantity: 1, name: 'Denda Keterlambatan' }],
     });
     redirectUrl = charge.redirect_url;
     token = charge.token;
@@ -105,6 +134,76 @@ router.post('/midtrans/create', async (req, res) => {
   });
 });
 
+async function applyVerifiedStatus(
+  transactionRef: FirebaseFirestore.DocumentReference,
+  transactionData: Record<string, unknown>,
+  mapped: 'success' | 'failed' | 'pending',
+  rawTransactionStatus?: string,
+  transactionTime?: string
+): Promise<{
+  status: 'success' | 'failed' | 'pending';
+  verifiedAt?: string;
+  transactionTime?: string;
+  failureReason?: string;
+}> {
+  if (transactionData.status === 'success' && transactionData.verifiedAt) {
+    return {
+      status: 'success',
+      verifiedAt: String(transactionData.verifiedAt),
+      transactionTime: transactionData.transactionTime
+        ? String(transactionData.transactionTime)
+        : undefined,
+    };
+  }
+
+  const now = nowIso();
+  const nextTxTime =
+    transactionTime ||
+    (transactionData.transactionTime
+      ? String(transactionData.transactionTime)
+      : undefined);
+
+  const txUpdate: Record<string, unknown> = {
+    status: mapped,
+    verifiedAt: now,
+  };
+  if (nextTxTime) {
+    txUpdate.transactionTime = nextTxTime;
+  }
+  if (mapped === 'failed') {
+    txUpdate.failureReason = rawTransactionStatus || 'failed';
+  }
+
+  await transactionRef.update(txUpdate);
+
+  const invoiceId = String(transactionData.invoiceId || '');
+  if (invoiceId) {
+    const invoiceRef = db.collection(COLLECTIONS.fineInvoices).doc(invoiceId);
+    const invoiceSnap = await invoiceRef.get();
+    if (invoiceSnap.exists) {
+      const invoice = invoiceSnap.data() as Record<string, unknown>;
+      const invoiceStatus = String(invoice.status || '');
+      if (invoiceStatus !== 'paid' && invoiceStatus !== 'waived') {
+        if (mapped === 'success') {
+          await invoiceRef.update({ status: 'paid', paidAt: now, updatedAt: now });
+        } else if (mapped === 'failed') {
+          await invoiceRef.update({ status: 'failed', updatedAt: now });
+        } else {
+          await invoiceRef.update({ status: 'pending', updatedAt: now });
+        }
+      }
+    }
+  }
+
+  return {
+    status: mapped,
+    verifiedAt: now,
+    transactionTime: nextTxTime,
+    failureReason:
+      mapped === 'failed' ? rawTransactionStatus || 'failed' : undefined,
+  };
+}
+
 router.get('/:transactionId', async (req, res) => {
   const auth = await requireAuth(req, res);
   if (!auth) return;
@@ -115,7 +214,10 @@ router.get('/:transactionId', async (req, res) => {
     return;
   }
 
-  const snap = await db.collection(COLLECTIONS.paymentTransactions).doc(transactionId).get();
+  const transactionRef = db
+    .collection(COLLECTIONS.paymentTransactions)
+    .doc(transactionId);
+  const snap = await transactionRef.get();
   if (!snap.exists) {
     res.status(404).json({ error: 'Transaksi tidak ditemukan.' });
     return;
@@ -127,6 +229,43 @@ router.get('/:transactionId', async (req, res) => {
     return;
   }
 
+  let status = String(data.status || 'pending') as
+    | 'success'
+    | 'failed'
+    | 'pending';
+  let transactionTime = data.transactionTime
+    ? String(data.transactionTime)
+    : undefined;
+  let verifiedAt = data.verifiedAt ? String(data.verifiedAt) : undefined;
+  let failureReason = data.failureReason
+    ? String(data.failureReason)
+    : undefined;
+
+  // Query Midtrans Status API server-side when still pending so local dev / delayed webhooks still verify accurately.
+  if (status === 'pending') {
+    const orderId = String(data.orderId || transactionId);
+    const liveStatus = await fetchMidtransTransactionStatus(orderId);
+    if (liveStatus?.transaction_status) {
+      const mapped = mapStatus(
+        liveStatus.transaction_status,
+        liveStatus.fraud_status
+      );
+      if (mapped !== 'pending') {
+        const applied = await applyVerifiedStatus(
+          transactionRef,
+          data,
+          mapped,
+          liveStatus.transaction_status,
+          liveStatus.transaction_time
+        );
+        status = applied.status;
+        verifiedAt = applied.verifiedAt;
+        transactionTime = applied.transactionTime;
+        failureReason = applied.failureReason;
+      }
+    }
+  }
+
   res.status(200).json({
     id: snap.id,
     invoiceId: data.invoiceId,
@@ -135,10 +274,10 @@ router.get('/:transactionId', async (req, res) => {
     environment: 'sandbox',
     orderId: data.orderId,
     amount: Number(data.amount),
-    status: data.status || 'pending',
-    transactionTime: data.transactionTime || undefined,
-    verifiedAt: data.verifiedAt || undefined,
-    failureReason: data.failureReason || undefined,
+    status,
+    transactionTime,
+    verifiedAt,
+    failureReason,
   });
 });
 
@@ -165,38 +304,13 @@ router.post('/midtrans/webhook', async (req, res) => {
     }
 
     const transactionData = transactionSnap.data() as Record<string, unknown>;
-    const invoiceId = String(transactionData.invoiceId || '');
-    const now = nowIso();
-
-    if (transactionData.status === 'success' && transactionData.verifiedAt) {
-      res.status(200).json({ received: true });
-      return;
-    }
-
-    await transactionRef.update({
-      status: mapped,
-      verifiedAt: now,
-      transactionTime: payload.transaction_time || transactionData.transactionTime,
-      failureReason: mapped === 'failed' ? (payload.transaction_status || 'failed') : undefined,
-    });
-
-    if (invoiceId) {
-      const invoiceRef = db.collection(COLLECTIONS.fineInvoices).doc(invoiceId);
-      const invoiceSnap = await invoiceRef.get();
-      if (invoiceSnap.exists) {
-        const invoice = invoiceSnap.data() as Record<string, unknown>;
-        const invoiceStatus = String(invoice.status || '');
-        if (invoiceStatus !== 'paid' && invoiceStatus !== 'waived') {
-          if (mapped === 'success') {
-            await invoiceRef.update({ status: 'paid', paidAt: now, updatedAt: now });
-          } else if (mapped === 'failed') {
-            await invoiceRef.update({ status: 'failed', updatedAt: now });
-          } else {
-            await invoiceRef.update({ status: 'pending', updatedAt: now });
-          }
-        }
-      }
-    }
+    await applyVerifiedStatus(
+      transactionRef,
+      transactionData,
+      mapped,
+      payload.transaction_status,
+      payload.transaction_time
+    );
 
     res.status(200).json({ received: true });
   } catch (error) {

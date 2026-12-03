@@ -4,17 +4,33 @@ export function nowIso(): string {
   return new Date().toISOString();
 }
 
-export function computeTiming(checkedInAt: string, session: { date: string; startTime: string }, graceMinutes: number): { timing: 'on-time' | 'late'; lateMinutes: number } | null {
+export function computeTiming(
+  checkedInAt: string,
+  session: { date: string; startTime: string; openedAt?: string },
+  graceMinutes: number
+): { timing: 'on-time' | 'late'; lateMinutes: number } | null {
   try {
     const checkedInDate = new Date(checkedInAt);
     if (isNaN(checkedInDate.getTime())) return null;
 
     const [sessionDatePart, sessionTimePart] = [session.date, session.startTime];
-    const sessionStart = new Date(`${sessionDatePart}T${sessionTimePart}:00`);
-    if (isNaN(sessionStart.getTime())) return null;
+    const scheduledStart = new Date(`${sessionDatePart}T${sessionTimePart}:00`);
+    const openedDate = session.openedAt ? new Date(session.openedAt) : null;
+
+    let effectiveStart: Date | null = null;
+    if (openedDate && !isNaN(openedDate.getTime())) {
+      effectiveStart =
+        !isNaN(scheduledStart.getTime()) && scheduledStart > openedDate
+          ? scheduledStart
+          : openedDate;
+    } else if (!isNaN(scheduledStart.getTime())) {
+      effectiveStart = scheduledStart;
+    }
+
+    if (!effectiveStart) return null;
 
     const graceMs = graceMinutes * 60 * 1000;
-    const deadline = new Date(sessionStart.getTime() + graceMs);
+    const deadline = new Date(effectiveStart.getTime() + graceMs);
 
     if (checkedInDate <= deadline) {
       return { timing: 'on-time', lateMinutes: 0 };

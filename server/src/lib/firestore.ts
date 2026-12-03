@@ -71,5 +71,6 @@ export function invoiceDocId(sessionId: string, studentId: string): string {
 }
 
 export function orderIdFor(invoiceId: string): string {
-  return `DIPLABS-${invoiceId}-${Date.now()}`;
+  const shortId = invoiceId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 16);
+  return `DIPLABS-${shortId}-${Date.now()}`;
 }

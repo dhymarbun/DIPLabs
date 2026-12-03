@@ -20,10 +20,21 @@ function buildJakartaTimestamp(date: string, time: string): Date | null {
 
 export function previewTiming(
   checkedInAt: string,
-  session: { date: string; startTime: string },
+  session: { date: string; startTime: string; openedAt?: string },
   lateGraceMinutes: number
 ): TimingPreview | null {
-  const start = buildJakartaTimestamp(session.date, session.startTime);
+  const scheduledStart = buildJakartaTimestamp(session.date, session.startTime);
+  const openedDate = session.openedAt ? new Date(session.openedAt) : null;
+  let start: Date | null = null;
+  if (openedDate && !Number.isNaN(openedDate.getTime())) {
+    start =
+      scheduledStart && scheduledStart > openedDate
+        ? scheduledStart
+        : openedDate;
+  } else if (scheduledStart) {
+    start = scheduledStart;
+  }
+
   const checkedIn = new Date(checkedInAt);
   if (!start || Number.isNaN(checkedIn.getTime())) return null;
 
@@ -31,12 +42,12 @@ export function previewTiming(
   const deadline = new Date(start.getTime() + graceMinutes * 60_000);
   const lateMinutes = Math.max(
     0,
-    Math.floor((checkedIn.getTime() - deadline.getTime()) / 60_000)
+    Math.ceil((checkedIn.getTime() - deadline.getTime()) / 60_000)
   );
 
   return {
-    timing: lateMinutes > 0 ? 'late' : 'on-time',
-    lateMinutes,
+    timing: checkedIn > deadline ? 'late' : 'on-time',
+    lateMinutes: checkedIn > deadline ? Math.max(1, lateMinutes) : 0,
     deadlineIso: deadline.toISOString(),
   };
 }

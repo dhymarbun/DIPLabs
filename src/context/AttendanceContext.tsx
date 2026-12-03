@@ -356,11 +356,12 @@ export function AttendanceProvider({
       );
     }
 
+    const openedAt = new Date().toISOString();
     setAllSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? { ...s, status: 'open' } : s))
+      prev.map((s) => (s.id === sessionId ? { ...s, status: 'open', openedAt } : s))
     );
     if (isFirebaseConfigured && authUser) {
-      await updateSessionDoc(sessionId, { status: 'open' });
+      await updateSessionDoc(sessionId, { status: 'open', openedAt });
     }
 
     const participantIds = targetSession.participantIds ?? [];
@@ -482,11 +483,6 @@ export function AttendanceProvider({
           return optimisticSuccess;
         }
         try {
-          const docId = `${sessionId}_${student.id}`;
-          const existingSnap = await getDoc(doc(db, 'attendance', docId));
-          if (existingSnap.exists()) {
-            return { ok: false, reason: 'already-recorded' };
-          }
           await createAttendanceDoc(newRecord);
           // Call server to compute timing and create invoice
           try {
@@ -499,7 +495,14 @@ export function AttendanceProvider({
             console.error('[attendance/process] server error:', e);
           }
           return optimisticSuccess;
-        } catch {
+        } catch (err) {
+          console.error('[recordAttendance] Firestore write failed:', err);
+          // Roll back optimistic state so UI doesn't falsely show "Sudah Presensi"
+          setAttendanceRecords((prev) =>
+            prev.filter(
+              (r) => !(r.sessionId === sessionId && r.studentId === studentId)
+            )
+          );
           return { ok: false, reason: 'session-not-open' };
         }
       })();

@@ -300,7 +300,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: radius.pill,
-    borderWidth: 1,
     padding: 4,
     gap: 2,
   },
